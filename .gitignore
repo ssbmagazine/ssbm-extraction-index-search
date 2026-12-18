@@ -8,6 +8,9 @@ archive/
 extracted_jsons/
 extracted_txts/
 *.png
+!static/**/*.png
+!static/**/*.jpg
+!static/**/*.jpeg
 
 # Source PDFs and other binaries (keep out of git)
 *.pdf
@@ -29,3 +32,6 @@ print_merge/__pycache__/
 
 # Nested repos / vendored tools (track separately if needed)
 telugu-encoder/
+
+# Windows-only one-off inspection helpers (local paths, Word COM)
+print_merge/_*.py

@@ -6,11 +6,11 @@ import os
 import re
 from typing import Any
 
-from author_tagger import tag_article_authors
+from author_tagger import tag_article_authors, withheld_keys
 from catalog_builder import build_catalog_entries, export_catalog
 from qa_metrics import article_review_flags
 from telugu_normalize import normalize_telugu_text
-from toc_parser import parse_edition_toc
+from toc_parser import is_adult_byline, parse_edition_toc
 
 _CONTINUATION = re.compile(r"ఇంకావుంది")
 _MASTHEAD = re.compile(
@@ -163,6 +163,15 @@ def build_articles(extracted: dict[str, Any]) -> dict[str, Any]:
 
     entries = toc.get("entries") or []
     toc_page_set = set(toc.get("toc_pages") or [])
+    # Contents-page names without an adult honorific, normalised, for the
+    # whole edition (children's work often shares a page with another
+    # entry). Kept in memory only so tagging and the catalogue skip them.
+    withheld_bylines = [
+        b for e in entries for b in (e.get("bylines") or []) if not is_adult_byline(b)
+    ]
+    withheld_names: list[str] = withheld_keys(withheld_bylines)
+    # ... and those with one: page names matching them may be tagged
+    adult_bylines = [b for e in entries for b in (e.get("bylines") or []) if is_adult_byline(b)]
 
     def _front_matter_article(start: int, end: int) -> dict:
         # Include all pages in range (masthead English lives outside TOC spine)
@@ -223,8 +232,15 @@ def build_articles(extracted: dict[str, Any]) -> dict[str, Any]:
             blocks = _blocks_for_pages(pages, start, end, skip_pages=toc_page_set)
             body = _body_from_blocks(blocks)
             width = page_widths.get(start)
+            bylines = e.get("bylines") or []
             auth = tag_article_authors(
-                blocks, body, page_width=width, toc_title=e.get("title")
+                blocks,
+                body,
+                page_width=width,
+                toc_title=e.get("title"),
+                toc_bylines=[b for b in bylines if is_adult_byline(b)],
+                withheld_bylines=withheld_bylines,
+                adult_bylines=adult_bylines,
             )
             series = normalize_series(e.get("title"), e.get("series"), aliases)
 
@@ -297,8 +313,20 @@ def build_articles(extracted: dict[str, Any]) -> dict[str, Any]:
     return {
         "toc": toc,
         "articles": articles,
+        "withheld_names": withheld_names,
+        "adult_bylines": adult_bylines,
         "flags": list(dict.fromkeys(flags_global)),
     }
+
+
+def portable_pdf_path(path: str | None) -> str | None:
+    """Site-relative master path ("issues/2025/04.pdf", as in the site's
+    issues.json) instead of a machine-specific absolute path."""
+    if not path:
+        return path
+    norm = path.replace("\\", "/")
+    m = re.search(r"(?:^|/)public/(issues/\d{4}/[^/]+\.pdf)$", norm, re.I)
+    return m.group(1) if m else path
 
 
 def export_edition_archive(
@@ -326,13 +354,23 @@ def export_edition_archive(
     edition_doc = {
         "id": edition_id,
         "title": title or extracted.get("metadata", {}).get("title") or edition_id,
-        "pdf_path": extracted.get("pdf_path") or extracted.get("metadata", {}).get("path"),
+        "pdf_path": portable_pdf_path(
+            extracted.get("pdf_path") or extracted.get("metadata", {}).get("path")
+        ),
         "publish_year": year,
         "publish_month": month,
         "volume": toc.get("volume"),
         "issue": toc.get("issue"),
         "total_pages": extracted.get("total_pages"),
         "toc_pages": toc.get("toc_pages"),
+        # how the contents page was read (counts only: bylines stay out of exports)
+        "toc_parse": {
+            "parser": toc.get("parser"),
+            "entries": len(toc.get("entries") or []),
+            "page_offset": toc.get("page_offset"),
+            "title_match_rate": toc.get("title_match_rate"),
+        },
+        "decode": extracted.get("decode"),
         "qa_summary": extracted.get("qa_summary"),
         "flags": built["flags"] + list((extracted.get("qa_summary") or {}).get("flags") or []),
         "article_ids": [a["id"] for a in built["articles"]],
@@ -385,7 +423,11 @@ def export_edition_archive(
             f.write("\n".join(fm))
 
     catalog_entries = build_catalog_entries(
-        edition_id, built["articles"], extracted=extracted
+        edition_id,
+        built["articles"],
+        extracted=extracted,
+        withheld_names=built.get("withheld_names"),
+        adult_names=built.get("adult_bylines"),
     )
     export_catalog(out_dir, edition_id, catalog_entries)
     edition_doc["catalog_count"] = len(catalog_entries)

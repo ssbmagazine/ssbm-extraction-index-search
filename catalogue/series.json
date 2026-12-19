@@ -1,0 +1,481 @@
+{
+  "_help": "Canonical series / columns for the catalogue. Edit freely, then re-run build_catalogue.py. See README.md for every field.",
+  "settings": {
+    "proposal_min_editions": 2,
+    "auto_include_min_editions": 4,
+    "auto_include_max_gap_editions": 6,
+    "auto_include_kind": "column",
+    "series_min_editions": 2,
+    "seasonal_max_month_spread": 1,
+    "protected_audiences": ["children", "readers"],
+    "running_text_names": "children_and_uncleared",
+    "child_context_window": 5,
+    "child_context_max_articles": 5,
+    "withhold_title_refs": [],
+    "skip_titles": ["Edition front matter", "Edition back matter"],
+    "skip_article_id_prefixes": ["00_front_matter", "00_full_edition", "99_back_matter"],
+    "never_series": [
+      "క్విజ్",
+      "క్యాలెండర్",
+      "మినీ కేలండర్",
+      "విన్నపం",
+      "మనలోమాట",
+      "శతజయంతి ఉత్సవ ప్రత్యేక సంచిక"
+    ],
+    "tag_words": ["సీరియల్", "కథ", "క్విజ్", "నాటిక", "కవిత", "గేయం", "పాట"],
+    "part_patterns": [
+      "^(?P<base>.*\\S)\\s*[-–—:]\\s*(?P<part>\\d{1,3})$",
+      "^(?P<base>.*\\S)\\s*\\(\\s*(?P<part>\\d{1,3})\\s*\\)$",
+      "^(?P<base>.*[^\\d\\s])\\s*[-–—:]?\\s*(?P<part>\\d{1,3})\\s*వ?\\s*(?:భాగం|భాగము|అధ్యాయం)$",
+      "^(?P<base>.*\\S)\\s*[-–—:]?\\s*(?:భాగం|భాగము|అధ్యాయం)\\s*[-–—:]?\\s*(?P<part>\\d{1,3})$",
+      "^\\(?\\s*(?P<part>\\d{1,3})\\s*[.)\\]:]\\s*(?P<base>\\S.*)$",
+      "^(?P<part>\\d{1,3})\\s*[-–—:.]?\\s*\\(\\s*(?P<base>[^()]*[^\\d\\s()][^()]*?)\\s*\\)$"
+    ],
+    "title_fixes": [
+      {
+        "pattern": "(?<![\u0c15-\u0c39\u0c58-\u0c5a\u0c3c])\u0c3f",
+        "replace": "జి",
+        "note": "Decoder drops the జ glyph before ి (ింకల వేట -> జింకల వేట)."
+      },
+      {
+        "pattern": "(గ్రూప్|గ్రూపు)\\s*[-–—]\\s*(\\d)",
+        "replace": "\\1 \\2",
+        "note": "'గ్రూప్ - 2' is a Balvikas group, not part 2."
+      }
+    ],
+    "protected_title_patterns": [
+      "(?:పిల్లల|బాలల|చిన్నారుల|విద్యార్థుల)\\s*(?:పేజ[ీి]|రచనలు|కవితలు|కథలు|బొమ్మలు|చిత్రాలు|ముఖాముఖి)",
+      "విద్యార్థి(?:ని)?\\s*అనుభవం",
+      "మా\\s*అనుభవం",
+      "నేర్పిన\\s*పాఠం",
+      "ఫలితాలు",
+      "విజేతలు",
+      "బహుమతి\\s*పొందిన",
+      "మా\\s*బొమ్మకు\\s*మీ\\s*(?:రచన|కథ)",
+      "బొమ్మ\\s*మాది.{0,12}కథ\\s*మీది"
+    ],
+    "competition_label_head_lines": 14,
+    "competition_label_patterns": [
+      "కథల\\s*పోటీ.{0,60}(?:బహుమతి|ప్రచురణ|ఎన్నుకొ|ఎంపిక)",
+      "పోటీ.{0,40}బహుమతి\\s*పొందిన"
+    ]
+  },
+  "series": [
+    {
+      "id": "sai-mata",
+      "name": "సాయిమాట",
+      "gloss": "Sai's word (Swami's message)",
+      "kind": "column",
+      "aliases": ["సాయిమాట", "సాయి మాట", "స్వామి సందేశం"],
+      "attribution": "baba"
+    },
+    {
+      "id": "swami-sukthulu",
+      "name": "స్వామి సూక్తులు",
+      "gloss": "Swami's sayings",
+      "kind": "column",
+      "aliases": ["స్వామి సూక్తులు", "స్వామిసూక్తులు"],
+      "attribution": "baba"
+    },
+    {
+      "id": "vakya-vibhuti",
+      "name": "వాక్యవిభూతి",
+      "gloss": "A saying of Swami, explained",
+      "kind": "column",
+      "aliases": ["వాక్యవిభూతి", "వాక్య విభూతి"],
+      "attribution": "baba"
+    },
+    {
+      "id": "padya-sukti",
+      "name": "పద్య సూక్తి",
+      "gloss": "A verse and its meaning",
+      "kind": "column",
+      "aliases": ["పద్య సూక్తి", "పద్యసూక్తి"]
+    },
+    {
+      "id": "prarthana",
+      "name": "ప్రార్థన",
+      "gloss": "Prayer of the month",
+      "kind": "column",
+      "patterns": [
+        {"pattern": "ప్రార్థన(?:\\s*[-–]\\s*శ్లోకం)?$", "max_page": 9}
+      ],
+      "note": "The prayer of the month sits on the first pages; 'max_page' keeps stories such as మంచిప్రార్థన (p. 11) out."
+    },
+    {
+      "id": "bhagavad-gita",
+      "name": "భగవద్గీత",
+      "gloss": "Bhagavad Gita",
+      "kind": "series",
+      "aliases": ["భగవద్గీత", "భగవద్ గీత"]
+    },
+    {
+      "id": "suryashtakam",
+      "name": "సూర్యాష్టకం",
+      "gloss": "Suryashtakam, verse by verse",
+      "kind": "series",
+      "aliases": ["సూర్యాష్టకం"]
+    },
+    {
+      "id": "baba-charanashtakam",
+      "name": "బాబా చరణాష్టకం",
+      "kind": "series",
+      "aliases": ["బాబా చరణాష్టకం", "బాబాచరణాష్టకం"]
+    },
+    {
+      "id": "sai-ashtottaram",
+      "name": "సాయి అష్టోత్తర శతనామావళి",
+      "gloss": "The 108 names of Sathya Sai, one name at a time",
+      "kind": "series",
+      "aliases": ["శ్రీ సత్యసాయి అష్టోత్తర శత", "శ్రీ సత్యసాయి అష్టోత్తర శతనామావళి", "శ్రీ సత్యసాయి అష్టోత్తర"],
+      "patterns": [
+        "సాయి\\s*అష్టోత్తర",
+        "^ఓం\\s*శ్రీ\\s*(?:భగవాన్\\s*)?(?:శ్రీ\\s*)?(?:సాయి|సత్య|సత్యసాయి).*(?:నమః|నమ:|నమః)$"
+      ],
+      "note": "2012-2020 TOCs print 'శ్రీ సత్యసాయి అష్టోత్తర శత' every month. Patterns also take a name of the form 'ఓం శ్రీ సాయి … నమః' (a leading number becomes the part number)."
+    },
+    {
+      "id": "ramayanam",
+      "name": "రామాయణం",
+      "gloss": "Ramayana",
+      "kind": "series",
+      "patterns": [
+        "^(?:శ్రీమద్\\s*)?(?:ఆంధ్ర\\s*)?(?:సంక్షిప్త\\s*)?రామాయణ(?:ం|ము)?(?:\\s*(?:కథ|కథలు|గాథలు))?$",
+        "^రామాయణ(?:ం|ము)?\\s*(?:కథ|కథలు|గాథలు)"
+      ],
+      "exclude": ["క్విజ్", "హౌసీ", "చెప్పుకోండి", "పజిల్", "ఆట"],
+      "note": "Only titles that are the Ramayana itself; quizzes and games about it (రామాయణం క్విజ్, రామాయణం పేర్లు చెప్పుకోండి) stay out. Today it has one one-off match (సంక్షిప్త రామాయణం, 2004-05), so it is not published until a second edition has an instalment (series_min_editions)."
+    },
+    {
+      "id": "mahabharatam",
+      "name": "మహాభారతం",
+      "gloss": "Mahabharata",
+      "kind": "series",
+      "aliases": ["మహాభారత కథలు", "శ్రీ మహా భారత కథలు", "శ్రీమదాంధ్ర మహాభారత కథలు"],
+      "patterns": [
+        "^(?:శ్రీ\\s*)?(?:మదాంధ్ర\\s*)?మహా\\s*భారత(?:ం|ము)?(?:\\s*(?:కథ|కథలు|గాథలు))?$",
+        "^భారత\\s*(?:కథ|కథలు|గాథలు)"
+      ],
+      "exclude": ["క్విజ్", "హౌసీ", "చెప్పుకోండి", "పజిల్", "ఆట"],
+      "note": "Later TOCs print 'శ్రీ ...మహా భారత కథలు ..(సీరియల్)' (2020-23) and 'శ్రీమదాంధ్రమహాభారత కథలు' (2023-26). Patterns are also tried with spaces and dots removed. మహాభారతం క్విజ్ stays out."
+    },
+    {
+      "id": "dashavatara-gathalu",
+      "name": "దశావతార గాథలు",
+      "gloss": "Tales of the ten avatars",
+      "kind": "series",
+      "aliases": ["దశావతార గాథలు", "దశావతారగాధలు", "దశావతార గాధలు", "దశావతారకథలు", "దశావతార కథలు"]
+    },
+    {
+      "id": "swami-katha",
+      "name": "స్వామి కథ",
+      "gloss": "Swami's story",
+      "kind": "serial story",
+      "aliases": ["స్వామి కథ", "స్వామికథ"]
+    },
+    {
+      "id": "mana-charitraka-purushulu",
+      "name": "మన చారిత్రక పురుషులు",
+      "gloss": "Our historical figures",
+      "kind": "series",
+      "aliases": ["మన చారిత్రక పురుషులు", "మన చారిత్రిక పురుషులు", "చారిత్రక పురుషులు", "చారిత్రిక పురుషులు"],
+      "patterns": ["^మన\\s*చారిత్ర(?:క|ిక)\\s*పురుషులు\\s+(?P<title>\\S.*)$"],
+      "member_titles": [
+        {"title": "గాంధీ", "from": "2002-01", "to": "2003-12"},
+        {"title": "ఈశ్వరచంద్ర విద్యాసాగర్", "from": "2003-01", "to": "2004-12"}
+      ],
+      "layout_labels": ["మన చారిత్రక పురుషులు"],
+      "note": "Gandhi (2002-08 to 2003-05) and Vidyasagar (2003-07 to 2003-12) instalments carry this label above the heading; checked on the page images. The member titles only apply to those years."
+    },
+    {
+      "id": "ramakrishna-paramahamsa",
+      "name": "రామకృష్ణ పరమహంస",
+      "kind": "serial story",
+      "aliases": ["రామకృష్ణ పరమహంస"]
+    },
+    {
+      "id": "bible-kathalu",
+      "name": "బైబిల్ కథలు",
+      "gloss": "Bible stories",
+      "kind": "series",
+      "aliases": ["బైబిల్ కథలు", "బైబిల్", "బైబిలు"],
+      "note": "బైబిల్ (2003-05 to 09) and బైబిల్ కథలు (2003-12 to 2004-03) merged as one column; split if wrong."
+    },
+    {
+      "id": "bommala-katha",
+      "name": "బొమ్మల కథ",
+      "gloss": "Picture story",
+      "kind": "column",
+      "aliases": ["బొమ్మల కథ"]
+    },
+    {
+      "id": "chukkalato-chakkani-bomma",
+      "name": "చుక్కలతో చక్కని బొమ్మ",
+      "gloss": "Join-the-dots picture",
+      "kind": "column",
+      "aliases": ["చుక్కలతో చక్కని బొమ్మ"]
+    },
+    {
+      "id": "palleseemalu-pillagalulu",
+      "name": "పల్లెసీమలు - పిల్లగాలులు",
+      "gloss": "Village news (Balvikas event reports)",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["పల్లెసీమలు - పిల్లగాలులు", "పల్లె సీమలు - పిల్లగాలులు", "పల్లెసీమలు"],
+      "note": "Reports sent in from villages and samithis that name the children taking part, so the column is protected: no titles, nobody named for it (the site's export reads this audience too)."
+    },
+    {
+      "id": "mutyala-saralu",
+      "name": "ముత్యాల సరాలు",
+      "gloss": "Poems in the Mutyala Saralu metre",
+      "kind": "column",
+      "aliases": ["ముత్యాల సరాలు"]
+    },
+    {
+      "id": "educare",
+      "name": "ఎడ్యుకేర్",
+      "gloss": "Educare",
+      "kind": "column",
+      "aliases": ["ఎడ్యుకేర్"]
+    },
+    {
+      "id": "juniors-space",
+      "name": "జూనియర్స్ స్పేస్",
+      "gloss": "Juniors' space (stories for young readers)",
+      "kind": "column",
+      "aliases": ["జూనియర్స్ స్పేస్"]
+    },
+    {
+      "id": "gurus-page",
+      "name": "గురువుల పేజీ",
+      "gloss": "Gurus' page",
+      "kind": "column",
+      "aliases": ["గురువుల పేజీ", "గురువుల పేజి", "గురువుల పేరు"],
+      "note": "Older decoder output renders పేజీ as పేరు and the current one as పేజి, so all spellings are listed."
+    },
+    {
+      "id": "telusukundama",
+      "name": "తెలుసుకుందామా",
+      "gloss": "Let's find out (quiz)",
+      "kind": "column",
+      "aliases": ["తెలుసుకుందామా", "తెలుసుకుందాం"]
+    },
+    {
+      "id": "aksharamala-quiz",
+      "name": "అక్షరమాల – క్విజ్",
+      "gloss": "Alphabet quiz",
+      "kind": "series",
+      "aliases": ["అక్షరమాల"]
+    },
+    {
+      "id": "cheppukondi-chuddam",
+      "name": "చెప్పుకోండి చూద్దాం",
+      "gloss": "Riddles",
+      "kind": "column",
+      "aliases": ["చెప్పుకోండి చూద్దాం", "చెప్పండి చూద్దాం"]
+    },
+    {
+      "id": "deeni-bhavamemi",
+      "name": "దీని భావమేమి తిరుమలేశ",
+      "kind": "column",
+      "aliases": ["దీని భావమేమి తిరుమలేశ", "దీనిభావమేమి"]
+    },
+    {
+      "id": "medaduku-meta",
+      "name": "మెదడుకు మేత",
+      "gloss": "Brain teasers",
+      "kind": "column",
+      "aliases": ["మెదడుకు మేత", "మెడడుకిమేత", "మెదడుకి మేత"]
+    },
+    {
+      "id": "galla-nudikattu",
+      "name": "గళ్ళనుడికట్టు",
+      "gloss": "Crossword",
+      "kind": "column",
+      "aliases": ["గళ్ళనుడికట్టు", "గళ్ళ నుడికట్టు"]
+    },
+    {
+      "id": "vignanam-vinodam",
+      "name": "విజ్ఞానం - వినోదం",
+      "gloss": "Science and fun",
+      "kind": "column",
+      "aliases": ["విజ్ఞానం - వినోదం"]
+    },
+    {
+      "id": "neeti-kathalu",
+      "name": "నీతి కథలు",
+      "gloss": "Moral stories",
+      "kind": "serial story",
+      "aliases": ["నీతి కథలు"]
+    },
+    {
+      "id": "aatalu-paatalu",
+      "name": "ఆటలు - పాటలు",
+      "gloss": "Games and songs",
+      "kind": "column",
+      "aliases": ["ఆటలు - పాటలు"]
+    },
+    {
+      "id": "maatrudevobhava",
+      "name": "మాతృదేవోభవ (నాటిక)",
+      "gloss": "Matrudevobhava (a play in parts)",
+      "kind": "serial story",
+      "aliases": ["మాతృదేవోభవ"]
+    },
+    {
+      "id": "madhavudu-manavudu-maaya",
+      "name": "మాధవుడు - మానవుడు - మాయ",
+      "kind": "serial story",
+      "aliases": ["మాధవుడు - మానవుడు - మాయ"]
+    },
+    {
+      "id": "uttama-jeevi",
+      "name": "ఉత్తమజీవి",
+      "kind": "serial story",
+      "aliases": ["ఉత్తమజీవి"]
+    },
+    {
+      "id": "viluvaina-chaduvu",
+      "name": "విలువైన చదువు",
+      "kind": "serial story",
+      "aliases": ["విలువైన చదువు"]
+    },
+    {
+      "id": "amrita-gulikalu",
+      "name": "అమృత గుళికలు",
+      "gloss": "Drops of nectar (short stories)",
+      "kind": "column",
+      "aliases": ["అమృత గుళికలు"]
+    },
+    {
+      "id": "maha-bhagavatam",
+      "name": "శ్రీ మహాభాగవతం",
+      "gloss": "The Bhagavatam, told for Balvikas children",
+      "kind": "series",
+      "aliases": ["శ్రీ మహాభాగవతం", "మహాభాగవతం"],
+      "patterns": ["^(?:శ్రీ\\s*)?మహా\\s*భాగవతం\\s*(?P<part>\\d{1,3})$"]
+    },
+    {
+      "id": "bhagavata-ganamrutam",
+      "name": "భాగవత గానామృతం",
+      "gloss": "Songs from the Bhagavatam",
+      "kind": "series",
+      "aliases": ["భాగవత గానామృతం", "భాగవత గానామృతము"]
+    },
+    {
+      "id": "prashnottara-malika",
+      "name": "ప్రశ్నోత్తర మాలిక",
+      "gloss": "Questions and answers",
+      "kind": "series",
+      "aliases": ["ప్రశ్నోత్తర మాలిక"]
+    },
+    {
+      "id": "ee-nela-nerchukundam",
+      "name": "ఈ నెల నేర్చుకుందాం",
+      "gloss": "Let's learn this month",
+      "kind": "column",
+      "aliases": ["ఈ నెల నేర్చుకుందాం", "ఈ నెల నేర్చుకుండాం"]
+    },
+    {
+      "id": "divya-vaibhava-sopanalu",
+      "name": "దివ్యవైభవ సోపానాలు",
+      "gloss": "Milestones of Swami's life",
+      "kind": "series",
+      "aliases": ["దివ్యవైభవ సోపానాలు", "దివ్యవైభవ సోపానములు"],
+      "patterns": ["దివ్య\\s*(?:వైభవ\\s*)?సోపాన"]
+    },
+    {
+      "id": "swami-vivekananda",
+      "name": "స్వామి వివేకానంద",
+      "gloss": "Swami Vivekananda (life story)",
+      "kind": "serial story",
+      "aliases": ["స్వామి వివేకానంద"]
+    },
+    {
+      "id": "bhaja-govindam",
+      "name": "భజగోవిందం",
+      "gloss": "Bhaja Govindam, verse by verse",
+      "kind": "series",
+      "aliases": ["భజగోవిందం"]
+    },
+    {
+      "id": "balvikas-class",
+      "name": "బాలవికాస్ క్లాస్",
+      "gloss": "Balvikas class activities",
+      "kind": "column",
+      "aliases": ["బాలవికాస్ క్లాస్", "బాలవికాస్ క్లాసు", "బాలవికాస్ క్లాస"],
+      "patterns": ["^బాలవికాస్\\s*క్లాస(?:్|ు)?(?:\\s|$)"],
+      "note": "Group labels (గ్రూప్ 2) in the entry titles are withheld like any class/group mention."
+    },
+    {
+      "id": "na-bomma",
+      "name": "నా బొమ్మ",
+      "gloss": "My drawing (children's drawings)",
+      "kind": "column",
+      "audience": "children",
+      "aliases": ["నా బొమ్మ", "నా బొమ్మలు"],
+      "note": "Children's drawings; later TOCs put the child's name in the title, so titles and bylines are never published."
+    },
+    {
+      "id": "mee-page",
+      "name": "మీ పేజీ",
+      "gloss": "Your page (readers' contributions)",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["మీ పేజీ", "మీ పేజి", "మీ పేరు"],
+      "note": "Readers' and children's contributions: titles and bylines are never published. Older decoder output renders పేజీ as పేరు and the current one as పేజి, so all spellings are listed."
+    },
+    {
+      "id": "ee-nela-bala",
+      "name": "ఈ నెల బాల",
+      "gloss": "Child of the month",
+      "kind": "column",
+      "audience": "children",
+      "aliases": ["ఈ నెల బాల"],
+      "note": "Treated as a children's section until the editor confirms (titles and bylines not published)."
+    },
+    {
+      "id": "abhiprayavedika",
+      "name": "అభిప్రాయ వేదిక",
+      "gloss": "Readers' forum",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["అభిప్రాయ వేదిక", "నా అభిప్రాయం"],
+      "note": "Readers' letters. నా అభిప్రాయం (2003-01/02) looks like the same column; split if wrong."
+    },
+    {
+      "id": "swamito-naa-anubhavam",
+      "name": "స్వామితో నా అనుభవం",
+      "gloss": "My experience with Swami",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["స్వామితో నా అనుభవం", "నా అనుభవం"],
+      "note": "Readers' experiences (some are children's), so treated as protected."
+    },
+    {
+      "id": "kathala-poti",
+      "name": "కథల పోటీ",
+      "gloss": "Story competition",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["కథల పోటీ", "కథలపోటి"]
+    },
+    {
+      "id": "pillalato-mukhamukhi",
+      "name": "పిల్లలతో ముఖాముఖి",
+      "gloss": "Talking with children",
+      "kind": "column",
+      "audience": "children",
+      "aliases": ["పిల్లలతో ముఖాముఖి", "ముఖాముఖి"]
+    },
+    {
+      "id": "quiz-answers",
+      "name": "క్విజ్ సమాధానాలు",
+      "gloss": "Quiz answers",
+      "kind": "column",
+      "audience": "readers",
+      "aliases": ["క్విజ్ సమాధానాలు", "జవాబులు", "సమాధానాలు"],
+      "note": "Answer pages may name readers who sent answers, so treated as protected."
+    }
+  ]
+}

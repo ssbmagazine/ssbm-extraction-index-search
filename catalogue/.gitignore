@@ -1,0 +1,16 @@
+# Private: lists every author who is NOT published, which includes
+# children's names. Keep it on the editor's machine; never commit it.
+out/authors_review.csv
+
+# Private: recurring titles with their raw wording (may include names), for
+# the editor to promote into series.json.
+out/proposals.json
+
+# Private: merges and notes for people not cleared for publication.
+authors.local.json
+
+# Generated review page (links to local master PDFs); rebuild any time.
+out/preview.html
+out/*.tmp
+
+__pycache__/

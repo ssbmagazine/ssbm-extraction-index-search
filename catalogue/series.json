@@ -7,8 +7,8 @@
     "auto_include_kind": "column",
     "series_min_editions": 2,
     "seasonal_max_month_spread": 1,
-    "protected_audiences": ["children", "readers"],
-    "running_text_names": "children_and_uncleared",
+    "protected_audiences": ["children"],
+    "running_text_names": "children_and_hidden",
     "child_context_window": 5,
     "child_context_max_articles": 5,
     "withhold_title_refs": [],
@@ -52,7 +52,9 @@
       "విజేతలు",
       "బహుమతి\\s*పొందిన",
       "మా\\s*బొమ్మకు\\s*మీ\\s*(?:రచన|కథ)",
-      "బొమ్మ\\s*మాది.{0,12}కథ\\s*మీది"
+      "బొమ్మ\\s*మాది.{0,12}కథ\\s*మీది",
+      "(?:పిల్లలు|బాలలు|చిన్నారులు|విద్యార్[థధ]ులు)\\s*(?:గీసిన|వేసిన)\\s*(?:చిత్రాలు|బొమ్మలు)",
+      "^\\s*నా\\s*బొమ్మ"
     ],
     "competition_label_head_lines": 14,
     "competition_label_patterns": [
@@ -220,9 +222,9 @@
       "name": "పల్లెసీమలు - పిల్లగాలులు",
       "gloss": "Village news (Balvikas event reports)",
       "kind": "column",
-      "audience": "readers",
+      "audience": "children",
       "aliases": ["పల్లెసీమలు - పిల్లగాలులు", "పల్లె సీమలు - పిల్లగాలులు", "పల్లెసీమలు"],
-      "note": "Reports sent in from villages and samithis that name the children taking part, so the column is protected: no titles, nobody named for it (the site's export reads this audience too)."
+      "note": "Reports sent in from villages and samithis that name the children taking part, so it counts as a children's section: its text is searchable, the child rules hide bylines without an adult marker, and titles show the column's name (the site's export reads this audience too)."
     },
     {
       "id": "mutyala-saralu",
@@ -428,11 +430,11 @@
     {
       "id": "ee-nela-bala",
       "name": "ఈ నెల బాల",
-      "gloss": "Child of the month",
+      "gloss": "Lives of great people",
       "kind": "column",
-      "audience": "children",
+      "audience": "general",
       "aliases": ["ఈ నెల బాల"],
-      "note": "Treated as a children's section until the editor confirms (titles and bylines not published)."
+      "note": "Biographies of great people (2004-2016), not children's writing (search accuracy audit, 20 Dec 2026): a general column."
     },
     {
       "id": "abhiprayavedika",
@@ -473,9 +475,9 @@
       "name": "క్విజ్ సమాధానాలు",
       "gloss": "Quiz answers",
       "kind": "column",
-      "audience": "readers",
+      "audience": "children",
       "aliases": ["క్విజ్ సమాధానాలు", "జవాబులు", "సమాధానాలు"],
-      "note": "Answer pages may name readers who sent answers, so treated as protected."
+      "note": "Answer pages may name the children who sent answers, so it counts as a children's section."
     }
   ]
 }

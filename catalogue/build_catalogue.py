@@ -21,10 +21,13 @@ Reads the index read-only and writes, under catalogue/out/:
 The two public files are built from the committed config only (series.json,
 authors.json), so a fresh clone without the private authors.local.json gives
 byte-identical output. The local file is used for the private files, and as a
-check: if it would keep out someone the committed config names, or pins a
-name whose id is in "cleared_ids" in authors.json, the build stops and prints
-the ids to take out of "cleared_ids" (or the article refs to add to
-"withhold_title_refs" in series.json).
+check: if it would keep out (hide) someone the committed config names, the
+build stops and prints the ids to add to "hidden_ids" in authors.json (or the
+article refs to add to "withhold_title_refs" in series.json).
+
+Names are shown (20 Dec 2026, replacing decision D): contributors declared
+that their names would be printed, so every author the rules can tell apart
+is named, unless they may be a child or the editor hides them (classify).
 
 Run it again whenever new editions are indexed; ids and ordering are stable.
 """
@@ -133,7 +136,9 @@ _STUDENT = (
 # of a part: "<name> మూడవ తరగతి చదువుతున్నాడు" (a story) is not a byline.
 _BODY_CHILD = [
     re.compile(_CLASS_DIGITS, re.I),
-    re.compile(r"\d+\s*(?:సం॥|సంll|సం\.)"),
+    # an age closing a byline ("<name>, 9 సం॥"), not "రాముడు 14సం॥ అరణ్య వాసం"
+    # or "బాల వికాస్‌లో నా 9సం॥రాల" (years in Balvikas)
+    re.compile(r"(?:^|[,(]\s*)(?:1[0-8]|[1-9])\s*(?:సం॥|సంll|సం\.)\s*\)?\s*[,.]?\s*$"),
     re.compile(_CLASS_SPELLED + r"(?=\s*(?:$|[,.;)]|విద్యార్థి))", re.I),
 ]
 # One comma / bracket part of a line that is only a child's class, age or
@@ -170,7 +175,10 @@ _CHILD_NAMED = re.compile(
 WHY_CHILD_NAMED = "names a child in its text"
 WHY_CHILD_BYLINE_IN_TEXT = "a child's byline inside its text"
 WHY_RECURRING_NAMES_CHILD = "recurring title also used for a piece that names a child"
-TEXT_ONLY_REASONS = frozenset({WHY_CHILD_NAMED, WHY_CHILD_BYLINE_IN_TEXT, WHY_RECURRING_NAMES_CHILD})
+WHY_PARENT = "signed by a parent (a piece about their child)"
+# Names shown (20 Dec 2026): these are adults' pieces. They are not
+# protected (their titles and authors are shown); the reason is only noted.
+TEXT_ONLY_REASONS = frozenset({WHY_CHILD_NAMED, WHY_CHILD_BYLINE_IN_TEXT, WHY_RECURRING_NAMES_CHILD, WHY_PARENT})
 # A parent's piece about their own child ("శ్రీమతి <name>, పేరెంట్, <town>"):
 # the child is named in it, so it is protected like a children's piece. The
 # role must be a part of a comma-separated byline of its own ("పేరెంట్స్ పేజి",
@@ -328,10 +336,10 @@ class Author:
     key: str
     cfg: dict | None = None
     mentions: list[tuple[Article, AuthorMention]] = field(default_factory=list)
-    status: str = ""  # public (allow-list) / public_serial / review / hidden
+    status: str = ""  # public (allow-list) / public_named / review / hidden
     reasons: list[str] = field(default_factory=list)
-    # Why someone who otherwise qualifies is not named: not_cleared,
-    # near_protected_name, near_pinned_name, pinned, allow_list_unsafe.
+    # Why someone who otherwise qualifies is not named: near_protected_name,
+    # near_pinned_name, pinned, allow_list_unsafe.
     hold: str = ""
     # Bylines found in the text of protected pieces (protected_text_bylines):
     # they never credit anyone, they only keep the person from being named.
@@ -340,31 +348,29 @@ class Author:
 
 @dataclass
 class PublishRules:
-    """Decision D: only serial authors are named. See classify()."""
+    """Names shown: every author is named unless they may be a child, are
+    hidden, or cannot be told apart. See classify()."""
 
-    min_editions: int = 3
-    min_instalments: int = 2
-    need_adult: bool = True
-    serial_series: frozenset = frozenset()  # configured, published, not protected
-    cleared_ids: frozenset = frozenset()  # authors.json: the editor named them
+    hidden_ids: frozenset = frozenset()  # authors.json: people the editor hides
     near_ratio: float = 0.8
     near_min_words: int = 2
 
 
 # Names in titles and auto-discovered series names ("running text" of the
-# catalogue; bylines and credits follow decision D whatever this says). One
+# catalogue; bylines and credits follow classify() whatever this says). One
 # switch, settings.running_text_names in series.json:
-#   children_and_uncleared  children's names (child markers, child context,
-#                           anyone seen in a protected piece or never shown
-#                           to be an adult) and adults who are not cleared
-#                           (not in cleared_ids, review / hidden pins,
-#                           authors.local.json)
-#                           are withheld; other adults named in a title stay.
-#   unnamed                 also withhold a title that names any other adult
-#                           who is not a named serial author.
-# The piece's own byline is withheld from its title in both (decision D).
-RUNNING_TEXT_POLICIES = ("children_and_uncleared", "unnamed")
-DEFAULT_RUNNING_TEXT_POLICY = "children_and_uncleared"
+#   children_and_hidden     (names shown, 20 Dec 2026) children's names (child
+#                           markers, child context, anyone seen only in
+#                           children's pieces with no adult marker) and the
+#                           people hidden in the config are withheld; adults
+#                           named in a title stay.
+#   children_and_uncleared  decision D's setting: also withholds names of
+#                           people pinned for review, held, or never shown
+#                           to be an adult.
+#   unnamed                 also withhold a title that names any other person
+#                           the catalogue does not name.
+RUNNING_TEXT_POLICIES = ("children_and_hidden", "children_and_uncleared", "unnamed")
+DEFAULT_RUNNING_TEXT_POLICY = "children_and_hidden"
 
 
 # ---------------------------------------------------------------------------
@@ -1018,6 +1024,33 @@ def child_byline_line(ln: str, prev: str = "") -> bool:
     return False
 
 
+# An adult marker opening a byline line wins over a child marker on it:
+# a title of address before the name (not "శ్రీ సత్యసాయి ..." or a name that
+# begins with "శ్రీ"), "గారు" after it, or an adult role among its parts.
+_ADULT_OPEN = re.compile(
+    r"^[\s\-–—(\[]*(?:(?:సేకరణ|సమర్పణ|రచన|కూర్పు)\s*[:ః\-–]{1,2}\s*)?"
+    r"(?:శ్రీమతి|శ్రీ|డా\s*॥|డా\.|డాక్టర్|ప్రొఫెసర్|Sri|Shri|Smt|Dr|Mrs|Mr|Prof)(?![\u0c00-\u0c7fA-Za-z])\.?\s*"
+    r"(?!సత్య|సాయి)",
+    re.I,
+)
+_ADULT_ROLE_PART = re.compile(
+    r"^(?:బాలవికాస్\s*)?(?:గురువు|గురువులు|గురుమాత|కన్వీనర్|కన్వీనరు|కోఆర్డినేటర్|కో-ఆర్డినేటర్|సంపాదకులు|ఉపాధ్యాయ\S*"
+    r"|ప్రధానోపాధ్యాయ\S*|టీచర్|పేరెంట్\S*|parents?|పూర్వ\s*విద్యార్[థధ]ి\S*|guru|convenor|convener|teacher)"
+    r"(?![\u0c00-\u0c7fA-Za-z])",
+    re.I,
+)
+
+
+def adult_line(ln: str) -> bool:
+    """Does an adult marker open this byline-like line (see _ADULT_OPEN)?"""
+    if _ADULT_OPEN.match(ln):
+        return True
+    parts = [p.strip(" .-–—:;()[]") for p in re.split(r"[,;(]", ln.strip().lstrip("-–—([ "))]
+    if parts and re.search(r"గార(?:ు|ి)(?![\u0c00-\u0c7f])", parts[0]):
+        return True
+    return any(_ADULT_ROLE_PART.match(p) for p in parts[1:4] if p)
+
+
 def body_child_signals(body: str) -> tuple[bool, bool, bool]:
     """(child byline in the byline zone, child byline elsewhere in the text,
     child honorific before a name anywhere). The byline zone is the first 10
@@ -1031,9 +1064,9 @@ def body_child_signals(body: str) -> tuple[bool, bool, bool]:
     zone_hit = mid_hit = named_hit = False
     for i, ln in enumerate(lines):
         in_zone = i < 10 or i >= n - 8
-        if in_zone and len(ln) <= 45 and any(rx.search(ln) for rx in _BODY_CHILD):
+        if in_zone and len(ln) <= 45 and any(rx.search(ln) for rx in _BODY_CHILD) and not adult_line(ln):
             zone_hit = True
-        elif child_byline_line(ln, lines[i - 1] if i else ""):
+        elif child_byline_line(ln, lines[i - 1] if i else "") and not adult_line(ln):
             if in_zone:
                 zone_hit = True
             else:
@@ -1222,7 +1255,10 @@ def resolve_shared_pages(arts: list[Article], stats: Counter) -> None:
 
 
 def protect(a: Article, why: str) -> None:
-    a.protected = True
+    """Mark a children's piece (names shown: only those are protected); an
+    adult's piece that names a child (TEXT_ONLY_REASONS) is only noted."""
+    if why not in TEXT_ONLY_REASONS:
+        a.protected = True
     if why not in a.protected_why:
         a.protected_why.append(why)
 
@@ -1332,18 +1368,20 @@ def mark_competition_entries(
 
 def load_author_config(config_dir: str, use_local: bool = True) -> dict:
     """authors.json plus, if present and wanted, the git-ignored
-    authors.local.json: private merges and notes for people the rules have not
-    cleared. Local entries never publish anyone: they are kept in review (or
-    hidden)."""
+    authors.local.json: private merges and notes. Names are shown by
+    default; a local entry marked "hidden" is kept out (its ids must also be
+    in hidden_ids in authors.json, see build_all), and a "review" entry only
+    merges spellings."""
     cfg = load_json(os.path.join(config_dir, "authors.json"))
-    if "hold_ids" in cfg:
-        raise SystemExit(
-            "authors.json: hold_ids is gone: list the serial authors the editor has cleared in "
-            "cleared_ids instead (see README 'Who is named'), and drop hold_ids"
-        )
-    cleared = cfg.get("cleared_ids") or []
-    if not isinstance(cleared, list) or not all(isinstance(x, str) and x for x in cleared):
-        raise SystemExit("authors.json: cleared_ids must be a list of author ids")
+    for gone in ("hold_ids", "cleared_ids"):
+        if gone in cfg:
+            raise SystemExit(
+                f"authors.json: {gone} is gone: names are shown by default (see README 'Who is named'); "
+                "list the people the editor hides in hidden_ids instead"
+            )
+    hidden = cfg.get("hidden_ids") or []
+    if not isinstance(hidden, list) or not all(isinstance(x, str) and x for x in hidden):
+        raise SystemExit("authors.json: hidden_ids must be a list of author ids")
     path = os.path.join(config_dir, LOCAL_AUTHORS)
     if not use_local or not os.path.exists(path):
         return cfg
@@ -1364,7 +1402,7 @@ def load_author_config(config_dir: str, use_local: bool = True) -> dict:
     return {**cfg, "authors": merged}
 
 
-PUBLIC_STATUSES = ("public", "public_serial")
+PUBLIC_STATUSES = ("public", "public_named")
 
 
 @dataclass
@@ -1375,7 +1413,7 @@ class Build:
     # (edition id, article id, name key) -> id of the named author it credits
     named_mentions: dict[tuple, str]
     resolver: AuthorResolver
-    cleared_ids: frozenset
+    hidden_ids: frozenset
     warnings: list[str]
     # (article ref, title) of every public title, for the authors.local.json
     # check in build_all
@@ -1449,7 +1487,7 @@ def build_once(args, use_local: bool) -> Build:
         if zone_hit:
             protect(a, "class/age in a byline-like line")
         if parent_byline(a, [s for s, _ in cat_authors.get((a.edition.id, a.id), [])]):
-            protect(a, "signed by a parent (a piece about their child)")
+            protect(a, WHY_PARENT)
         if mid_hit:
             protect(a, WHY_CHILD_BYLINE_IN_TEXT)
         if named_hit:
@@ -1516,25 +1554,17 @@ def build_once(args, use_local: bool) -> Build:
 
     st_a = cfg_authors.get("settings", {})
     rules = PublishRules(
-        min_editions=int(st_a.get("serial_min_editions", st_a.get("auto_publish_min_editions", 3))),
-        min_instalments=int(st_a.get("serial_min_instalments", 2)),
-        need_adult=bool(st_a.get("require_adult_marker", True)),
-        serial_series=frozenset(
-            sid for sid, ser in matcher.series.items()
-            if ser.source == "config" and ser.articles and not ser.hidden
-            and ser.audience not in matcher.protected_audiences and sid not in waiting
-        ),
-        cleared_ids=frozenset(cfg_authors.get("cleared_ids") or []),
+        hidden_ids=frozenset(cfg_authors.get("hidden_ids") or []),
         near_ratio=float(st_a.get("near_name_ratio", 0.8)),
         near_min_words=int(st_a.get("near_protected_min_words", 2)),
     )
     for aid, found in in_text.items():
         if aid in authors:
             authors[aid].in_protected_text = found
+    merge_same_names(authors, arts, in_text, stats)
     for au in authors.values():
         classify(au, rules)
     hold_near_names(authors, resolver, rules, in_text)
-    hold_uncleared(authors, rules)
 
     public_authors = [au for au in authors.values() if au.status in PUBLIC_STATUSES]
     public_ids = {au.id for au in public_authors}
@@ -1544,22 +1574,8 @@ def build_once(args, use_local: bool) -> Build:
         f"{LOCAL_AUTHORS} unless the editor clears them."
         for au in sorted(authors.values(), key=lambda x: x.id)
         if au.cfg and not au.cfg.get("local") and au.status not in PUBLIC_STATUSES
-        and au.hold != "not_cleared"
+        and au.status != "hidden"
     ]
-    not_cleared = sorted(au.id for au in authors.values() if au.hold == "not_cleared")
-    if not_cleared:
-        warnings.append(
-            f"{len(not_cleared)} author(s) qualify as serial authors but are not in cleared_ids in "
-            f"authors.json, so they are not named: {', '.join(not_cleared)} (evidence in "
-            "authors_review.csv). Add an id to cleared_ids once the editor has cleared the person."
-        )
-    stale = sorted(rules.cleared_ids - public_ids)
-    if stale:
-        warnings.append(
-            f"cleared_ids lists {len(stale)} id(s) that this build does not name: {', '.join(stale)} "
-            "(no longer a serial author, held, or spelt differently in the index; see "
-            "authors_review.csv). Take them out, or merge the new spelling in authors.json."
-        )
     # Name keys that must not show up in any public title or auto series
     # name (single bare words are too common to use): see running_text_names.
     policy = matcher.settings.get("running_text_names", DEFAULT_RUNNING_TEXT_POLICY)
@@ -1570,7 +1586,7 @@ def build_once(args, use_local: bool) -> Build:
     redact = {
         m.key
         for au in authors.values()
-        if au.id not in public_ids and (policy == "unnamed" or keep_out_of_titles(au))
+        if au.id not in public_ids and (policy == "unnamed" or keep_out_of_titles(au, policy))
         for _, m in au.mentions
         if len(m.key) >= 6 and not m.weak
     }
@@ -1581,6 +1597,10 @@ def build_once(args, use_local: bool) -> Build:
     redact.update(k for a in arts for k in a.crowded_keys if len(k) >= 6)
     redact.update(k for k in pinned_keys(resolver) if len(k) >= 6)
     redact_keys = sorted(redact)
+    title_private = {
+        au.id for au in authors.values()
+        if au.id not in public_ids and (policy == "unnamed" or keep_out_of_titles(au, policy))
+    }
 
     # --- now decide the recurring titles (privacy first) ---
     finalise_groups(groups, matcher, resolver.child_res, redact_keys)
@@ -1589,12 +1609,26 @@ def build_once(args, use_local: bool) -> Build:
         if ser.articles and not ser.hidden and sid not in waiting
     }
 
-    # Decision D: a piece is credited by name only to serial authors; every
-    # other bylined piece is an unnamed individual contribution.
+    # Names shown: a piece is credited by name to the authors this build names,
+    # except where their byline there is a child's (a child marker without an
+    # adult one) or stands in a children's piece without an adult marker;
+    # every other bylined piece is an unnamed individual contribution.
+    mention_of: dict[tuple[int, str], AuthorMention] = {}
+    for au in authors.values():
+        for a, m in au.mentions:
+            mention_of.setdefault((id(a), au.id), m)
+
+    def credit_ok(a: Article, aid: str) -> bool:
+        m = mention_of.get((id(a), aid))
+        if m is None:
+            return False
+        adult = bool(m.adult_markers or m.org)
+        return adult or (not m.child_markers and not a.protected)
+
     named_by: dict[Article, list[str]] = {}
     for a in arts:
-        ids = sorted({aid for aid in a.credits if aid in public_ids})
-        if ids and not a.protected:
+        ids = sorted({aid for aid in a.credits if aid in public_ids and credit_ok(a, aid)})
+        if ids:
             named_by[a] = ids
     contrib = [a for a in arts if a.bylined and a not in named_by]
 
@@ -1618,8 +1652,9 @@ def build_once(args, use_local: bool) -> Build:
         if any(k in tk for k in redact_keys):
             return "contains_unpublished_name"
         # the piece's own byline in its contents line ("<title> - <name>"),
-        # including single-word names, unless that author is named anyway
-        own = [m.key for m in a.mentions if resolver.resolve(m) not in public_ids]
+        # including single-word names, when that author is kept out of titles
+        # (a child, or hidden)
+        own = [m.key for m in a.mentions if resolver.resolve(m) in title_private]
         if any(len(k) >= 4 and k in tk for k in own + a.crowded_keys):
             return "contains_byline"
         if child_markers_in_text(title, resolver.child_res):
@@ -1727,10 +1762,12 @@ def build_once(args, use_local: bool) -> Build:
         display = cfg.get("name") or mostly(names)
         place = cfg.get("place") or mostly(places)
         aliases = sorted(n for n in names if n and n != display)
+        if not any(a in named_by and au.id in named_by[a] for a, _ in au.mentions):
+            continue  # named for no piece (only children's pieces, say)
         entries, roles = [], set()
         seen = set()
         for a, m in sorted(au.mentions, key=lambda am: am[0].order):
-            if (a.edition.id, a.id) in seen or a not in named_by:
+            if (a.edition.id, a.id) in seen or au.id not in named_by.get(a, ()):
                 continue
             seen.add((a.edition.id, a.id))
             e = piece_fields(a)
@@ -1748,7 +1785,7 @@ def build_once(args, use_local: bool) -> Build:
         if roles:
             d["roles"] = sorted(roles)
         d["count"] = len(entries)
-        d.update(span([a for a, _ in au.mentions if a in named_by]))
+        d.update(span([a for a, _ in au.mentions if au.id in named_by.get(a, ())]))
         d["entries"] = entries
         authors_out.append(d)
 
@@ -1807,9 +1844,9 @@ def build_once(args, use_local: bool) -> Build:
         "articles_protected": sum(1 for a in arts if a.protected),
         "competition_entries_protected": stats["competition_entries_protected"],
         "parent_pieces_protected": sum(
-            1 for a in arts if "signed by a parent (a piece about their child)" in a.protected_why
+            1 for a in arts if WHY_PARENT in a.protected_why
         ),
-        "pieces_naming_a_child_in_text": sum(1 for a in arts if a.protected and not a.child_piece),
+        "pieces_naming_a_child_in_text": sum(1 for a in arts if a.protected_why and not a.child_piece),
         "byline_shapes_in_protected_text": {
             "kept": stats["protected_text_bylines"],
             "neighbours_own": stats["protected_text_bylines_of_neighbours"],
@@ -1818,14 +1855,14 @@ def build_once(args, use_local: bool) -> Build:
         "running_text_names": policy,
         "authors": {
             "public_allow_list": status_counts.get("public", 0),
-            "public_serial": status_counts.get("public_serial", 0),
+            "public_named": status_counts.get("public_named", 0),
             "review": status_counts.get("review", 0),
             "hidden": status_counts.get("hidden", 0),
             "held_although_otherwise_qualified": dict(sorted(holds.items())),
         },
         "contributions": {
             "articles_with_byline": sum(1 for a in arts if a.bylined),
-            "named_serial_authors": len(named_by),
+            "articles_credited_by_name": len(named_by),
             "individual_unnamed": len(contrib),
             "individual_in_protected_pieces": sum(1 for a in contrib if a.protected),
         },
@@ -1866,16 +1903,16 @@ def build_once(args, use_local: bool) -> Build:
         (a.edition.id, a.id, m.key): au.id
         for au in public_authors
         for a, m in au.mentions
-        if a in named_by
+        if au.id in named_by.get(a, ())
     }
-    return Build(files, named_mentions, resolver, rules.cleared_ids, warnings,
+    return Build(files, named_mentions, resolver, rules.hidden_ids, warnings,
                  titles=public_titles, authors=authors, arts=arts, withheld=withheld,
                  in_text=in_text)
 
 
 def local_pin_ids(resolver: AuthorResolver, config_dir: str) -> list[str]:
     """Ids that the committed config gives to the names and aliases pinned in
-    authors.local.json: none of them may be in cleared_ids."""
+    authors.local.json."""
     path = os.path.join(config_dir, LOCAL_AUTHORS)
     if not os.path.exists(path):
         return []
@@ -1918,7 +1955,7 @@ def build_all(args) -> tuple[dict[str, str], list[str], list[str]]:
     if drift:
         errors.append(
             f"{LOCAL_AUTHORS} keeps out {len(drift)} author(s) that the committed config names, so a "
-            f"fresh clone would name them: {', '.join(drift)}. Take these ids out of \"cleared_ids\" "
+            f"fresh clone would name them: {', '.join(drift)}. Add these ids to \"hidden_ids\" "
             f"in authors.json, or change the {LOCAL_AUTHORS} entry if it means someone else. The "
             "public files were not written."
         )
@@ -1933,20 +1970,13 @@ def build_all(args) -> tuple[dict[str, str], list[str], list[str]]:
             "article refs to settings.withhold_title_refs in series.json (refs, not titles). "
             "The public files were not written."
         )
-    pinned_cleared = sorted((set(local_pin_ids(a.resolver, args.config_dir)) & a.cleared_ids) - set(drift))
-    if pinned_cleared:
-        errors.append(
-            f"names pinned in {LOCAL_AUTHORS} have these ids under the committed config, which "
-            f"are in cleared_ids: {', '.join(pinned_cleared)}. Take them out of cleared_ids (a "
-            "pinned person is not cleared). The public files were not written."
-        )
     return files, warnings, errors
 
 
 def build(args) -> dict[str, str]:
-    """All output files; raises HoldDrift if authors.local.json would hold
-    someone the committed config names, pins a cleared id, or withholds a
-    title the committed config publishes (see build_all)."""
+    """All output files; raises HoldDrift if authors.local.json would hide
+    someone the committed config names, or withhold a title the committed
+    config publishes (see build_all)."""
     files, _, errors = build_all(args)
     if errors:
         raise HoldDrift(errors, files)
@@ -2005,6 +2035,11 @@ def safety_reasons(au: Author) -> list[str]:
     # protected.
     if (au.cfg or {}).get("entries") == "attributed_series_only":
         return []
+    # Names shown: an adult marker in any byline (శ్రీ / శ్రీమతి / గారు, an
+    # adult role, an organisation) wins over the child signals below. A
+    # child's byline of theirs is still not credited (credit_ok in the build).
+    if any(m.adult_markers or m.org for _, m in au.mentions):
+        return []
     reasons = []
     child = sorted({c for _, m in au.mentions for c in m.child_markers})
     if child:
@@ -2024,24 +2059,30 @@ def safety_reasons(au: Author) -> list[str]:
     return reasons
 
 
-def keep_out_of_titles(au: Author) -> bool:
-    """running_text_names = children_and_uncleared: is this person (not
-    named) a child, possibly a child, or an adult who is not cleared?"""
+def keep_out_of_titles(au: Author, policy: str = DEFAULT_RUNNING_TEXT_POLICY) -> bool:
+    """Is this person (not named) kept out of titles? children_and_hidden: a
+    child or possible child (safety_reasons) or someone hidden in the config.
+    children_and_uncleared (decision D) also kept out everyone pinned for
+    review, held, or never shown to be an adult."""
     cfg = au.cfg or {}
-    if au.status == "hidden" or au.hold or cfg.get("visibility") in ("review", "hidden"):
+    if au.status == "hidden" or cfg.get("visibility") == "hidden":
         return True
     if safety_reasons(au):
         return True
-    # nobody has shown they are an adult: they may be a child
+    if policy != "children_and_uncleared":
+        return False
+    if au.hold or cfg.get("visibility") == "review":
+        return True
     return not any(m.adult_markers or m.org for _, m in au.mentions)
 
 
 def pinned_keys(resolver: AuthorResolver) -> set[str]:
-    """Name keys of every spelling pinned review / hidden in the config
-    (authors.local.json included when it is loaded)."""
+    """Name keys of every spelling pinned hidden in the config
+    (authors.local.json included when it is loaded), and of the review pins
+    in authors.json itself (a local "review" entry only merges spellings)."""
     out = set()
     for cfg in resolver.configured.values():
-        if cfg.get("visibility") not in ("review", "hidden"):
+        if not _holds(cfg):
             continue
         for n in [cfg.get("name")] + [x["name"] if isinstance(x, dict) else x for x in cfg.get("aliases") or []]:
             if n:
@@ -2051,40 +2092,38 @@ def pinned_keys(resolver: AuthorResolver) -> set[str]:
     return out
 
 
+def _holds(cfg: dict) -> bool:
+    """Does a config entry keep its person out: "hidden" anywhere, or
+    "review" in authors.json (a local "review" entry only merges spellings)?"""
+    vis = cfg.get("visibility")
+    return vis == "hidden" or (vis == "review" and not cfg.get("local"))
+
+
 def classify(au: Author, rules: PublishRules) -> None:
-    """Decision D: only serial authors are named.
-
-    Named (status public): allow-listed in authors.json ("visibility":
-    "public") and passing the child-safety checks.
-
-    Named (status public_serial), when all of these hold:
-      * adult signal: శ్రీ / శ్రీమతి / డా॥ / కీ॥శే॥ / ఆచార్య … or గారు, an adult role
-        word (గురువు, సంపాదకులు …) or an organisation, in at least one byline;
-      * serial: credited in at least rules.min_editions editions outside
-        protected pieces, or with instalments in at least
-        rules.min_instalments editions of one configured series;
-      * child safety: no child marker in any byline, never in a protected
-        piece (children's / readers' section, competition entry, class or
-        age in the byline zone, a parent's piece), and no byline in the text
-        of one (protected_text_bylines);
-      * no doubt about who it is: not only in brackets, at least one byline
-        with initials or two name words (one bare word, even with an
-        honorific and a place, is not enough), one place;
-      * cleared: the id is in cleared_ids in authors.json (the editor has
-        looked at them; anyone the rules would name otherwise is held as
-        not_cleared and listed in a warning);
-      * not held: not pinned review/hidden in the config, and not a near
-        spelling of someone who is (see hold_near_names).
-    Everyone else is not named; their pieces are individual contributions.
-    The cleared test comes last (hold_uncleared), after the near-spelling
-    holds, so the review file still says when a person is near a protected
-    name."""
+    """Names shown (20 Dec 2026; replaces decision D): contributors declared
+    that their names would be printed, so every author is named (status
+    public_named) unless:
+      * hidden: "visibility": "hidden" in the config, or the id is in
+        hidden_ids in authors.json (the editor's opt-out list);
+      * they may be a child (safety_reasons): a child marker in a byline, or
+        seen in a children's piece, with no adult marker in any byline (an
+        adult marker wins: శ్రీ / శ్రీమతి / డా॥ / గారు, an adult role word
+        such as గురువు or కన్వీనర్, or an organisation);
+      * it cannot be told who it is: only seen in brackets, one bare word in
+        every byline (no initials, no second name word), or several places
+        (maybe different people);
+      * pinned "review" in authors.json, or a near spelling of someone kept
+        out (hold_near_names, for people without an adult marker).
+    Allow-listed authors ("visibility": "public") are named when the child
+    checks pass. A person not named is listed in authors_review.csv, and
+    their pieces are unnamed individual contributions."""
     cfg = au.cfg or {}
     vis = cfg.get("visibility", "auto")
     where = LOCAL_AUTHORS if cfg.get("local") else "authors.json"
     au.hold = ""
-    if vis == "hidden":
-        au.status, au.reasons = "hidden", [f"hidden in {where}"]
+    if vis == "hidden" or au.id in rules.hidden_ids:
+        au.status = "hidden"
+        au.reasons = [f"hidden in {where}" if vis == "hidden" else "in hidden_ids (authors.json)"]
         return
     safety = safety_reasons(au)
     if vis == "public":
@@ -2096,22 +2135,7 @@ def classify(au: Author, rules: PublishRules) -> None:
             au.status, au.reasons = "public", ["allow-list (authors.json)"]
         return
     reasons = list(safety)
-    eds = {a.edition.id for a, _ in au.mentions if not a.protected}
-    per_series: dict[str, set] = defaultdict(set)
-    for a, _ in au.mentions:
-        if not a.protected and a.series_id in rules.serial_series:
-            per_series[a.series_id].add(a.edition.id)
-    inst = max((len(v) for v in per_series.values()), default=0)
-    if len(eds) < rules.min_editions and inst < rules.min_instalments:
-        reasons.append(
-            f"not a serial author: {len(eds)} edition(s) outside protected pieces (needs "
-            f"{rules.min_editions}), instalments in {inst} edition(s) of one configured series "
-            f"(needs {rules.min_instalments})"
-        )
-    adult = sorted({x for _, m in au.mentions for x in m.adult_markers})
     org = any(m.org for _, m in au.mentions)
-    if rules.need_adult and not adult and not org:
-        reasons.append("no adult marker (శ్రీ / శ్రీమతి / డా॥ / గారు / role word)")
     if all(m.parenthesised for _, m in au.mentions):
         reasons.append("only seen in parentheses (caption?)")
     if all(m.weak for _, m in au.mentions):
@@ -2121,12 +2145,56 @@ def classify(au: Author, rules: PublishRules) -> None:
     places = {place_key(m.place) for _, m in au.mentions} - {""}
     if len(places) > 1:
         reasons.append("several places: may be different people")
-    if not reasons and vis == "review":
-        au.hold = "pinned"
-    if vis == "review":
+    if _holds(cfg):
+        if not reasons:
+            au.hold = "pinned"
         reasons.insert(0, f"marked review in {where}")
     au.reasons = reasons
-    au.status = "review" if au.reasons else "public_serial"
+    au.status = "review" if au.reasons else "public_named"
+
+
+def merge_same_names(
+    authors: dict[str, Author],
+    arts: list[Article],
+    in_text: dict[str, list[tuple[Article, AuthorMention]]],
+    stats: Counter,
+) -> None:
+    """One person under spellings that differ only in honorifics and word
+    order ("<surname> <name>, <town>" in 2016 and "శ్రీమతి <name> <surname>"
+    later): the same distinctive name words (at least two), the same
+    initials (or none on one side) and at most one place between them.
+    Configured authors keep their own merges."""
+    groups: dict[tuple, list[Author]] = defaultdict(list)
+    for au in authors.values():
+        if au.cfg:
+            continue
+        sigs = {tuple(sorted(_name_words(m.bare))) for _, m in au.mentions}
+        sigs.discard(())
+        if len(sigs) == 1:
+            sig = next(iter(sigs))
+            if len(sig) >= 2:
+                groups[sig].append(au)
+    for sig, aus in sorted(groups.items()):
+        if len(aus) < 2:
+            continue
+        places = {place_key(m.place) for au in aus for _, m in au.mentions} - {""}
+        initials = {frozenset(i for _, m in au.mentions for i in _initials(m.bare, {})) for au in aus} - {frozenset()}
+        if len(places) > 1 or len(initials) > 1:
+            continue
+        keep = max(aus, key=lambda x: (len(x.mentions), x.id))
+        for au in aus:
+            if au is keep:
+                continue
+            keep.mentions.extend(au.mentions)
+            keep.in_protected_text.extend(au.in_protected_text)
+            for a, _ in au.mentions:
+                a.credits = [keep.id if c == au.id else c for c in a.credits]
+                a.credits = list(dict.fromkeys(a.credits))
+            if au.id in in_text:
+                in_text.setdefault(keep.id, []).extend(in_text.pop(au.id))
+            del authors[au.id]
+            stats["authors_merged_by_name_words"] += 1
+        keep.mentions.sort(key=lambda am: am[0].order)
 
 
 # Byline segments after the name that are not places: a role ("బాలవికాస్
@@ -2174,15 +2242,6 @@ def _initials(bare: str, variants: dict) -> set[str]:
     return out - {""}
 
 
-def hold_uncleared(authors: dict[str, Author], rules: PublishRules) -> None:
-    """Serial authors whom the rules would name but the editor has not
-    cleared (not in cleared_ids) are held."""
-    for au in authors.values():
-        if au.status == "public_serial" and au.id not in rules.cleared_ids:
-            au.status, au.hold = "review", "not_cleared"
-            au.reasons = ["qualifies as a serial author, but is not in cleared_ids (authors.json)"]
-
-
 def hold_near_names(
     authors: dict[str, Author],
     resolver: AuthorResolver,
@@ -2212,7 +2271,7 @@ def hold_near_names(
     # (id, words, kind, initials, (place key, honorifics) or None)
     pins: list[tuple[str, list[str], str, set, tuple | None]] = []
     for aid, cfg in sorted(resolver.configured.items()):
-        if cfg.get("visibility") not in ("review", "hidden"):
+        if not _holds(cfg):
             continue
         for n in [cfg["name"]] + [x["name"] if isinstance(x, dict) else x for x in cfg.get("aliases") or []]:
             words = _name_words(resolver.parse(n, check_titles=False).bare)
@@ -2249,8 +2308,10 @@ def hold_near_names(
     for aid in sorted(set(in_text or {}) - set(authors)):
         protected_pins(aid, [m for _, m in in_text[aid]], [m for _, m in in_text[aid]])
     for au in sorted(authors.values(), key=lambda x: x.id):
-        if au.status != "public_serial":
+        if au.status != "public_named":
             continue
+        if any(m.adult_markers or m.org for _, m in au.mentions):
+            continue  # an adult marker wins (names shown)
         own = {w for _, m in au.mentions for w in _name_words(m.bare)}
         own_initials = {i for _, m in au.mentions for i in _initials(m.bare, variants)}
         own_places = {
@@ -2686,7 +2747,7 @@ def main(argv=None) -> int:
         au, co = st["authors"], st["contributions"]
         print(
             f"catalogue: {st['series']['public']} series, "
-            f"{au['public_allow_list'] + au['public_serial']} named serial authors, "
+            f"{au['public_allow_list'] + au['public_named']} named authors, "
             f"{co['individual_unnamed']} individual contributions (not named), "
             f"{au['review']} people in review; "
             f"{st['articles_in_series']}/{st['articles_considered']} articles in a series; "

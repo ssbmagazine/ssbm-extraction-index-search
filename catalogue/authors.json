@@ -1,9 +1,6 @@
 {
-  "_help": "Canonical authors for the catalogue. Only serial authors are named (see README.md, 'Who is named'); every other bylined piece is an unnamed individual contribution. This file is committed to a public repo: never put a child's name here, and keep merges and notes for people who are not cleared in the git-ignored authors.local.json. visibility: public (allow-list, still subject to the child-safety checks), hidden (never name), review (keep in the review file), auto or missing (the rules decide). cleared_ids: the serial authors the editor has cleared; the rules name nobody else (whoever else qualifies is held as not_cleared, and the build lists their ids in a warning). An id is a short hash of one spelling of a name; these ids are the ones catalogue.json names anyway, so the list reveals nothing more. Being cleared does not override the child-safety checks or the holds.",
+  "_help": "Canonical authors for the catalogue. Names are shown (20 Dec 2026, see README.md, 'Who is named'): contributors declared that their names would be printed, so every author the rules can tell apart is named, unless they may be a child (a child marker, or seen in children's pieces, with no adult marker) or the editor hides them. This file is committed to a public repo: never put a child's name here, and keep private merges and notes in the git-ignored authors.local.json. visibility: public (allow-list, still subject to the child-safety checks), hidden (never name), review (hold for the editor), auto or missing (the rules decide). hidden_ids: the people the editor hides (opt-out); an id is a short hash of one spelling of a name, so the list reveals nothing. Being listed elsewhere never overrides the child-safety checks.",
   "settings": {
-    "serial_min_editions": 3,
-    "serial_min_instalments": 2,
-    "require_adult_marker": true,
     "near_name_ratio": 0.8,
     "near_protected_min_words": 2,
     "max_bylines_per_article": 4,
@@ -74,23 +71,5 @@
       "note": "భజగోవిందం presenter 2022-2023, later pieces with the initial; one person. The id is the one the rules gave the spelling without the initial (kept so links stay stable)."
     }
   ],
-  "cleared_ids": [
-    "a-bklthqbd",
-    "a-bknmjbqs",
-    "a-fkhpptkp",
-    "a-gchllcng",
-    "a-hcffcdnp",
-    "a-jgtkhbdc",
-    "a-kmgmjhfs",
-    "a-kqffnqpb",
-    "a-lltbdsts",
-    "a-mrtdhhql",
-    "a-nhgpflks",
-    "a-npspfljm",
-    "a-rhnbctcn",
-    "a-rksrkpfj",
-    "a-rqrcsgst",
-    "a-tqmcrdmg",
-    "swarnakumari"
-  ]
+  "hidden_ids": []
 }

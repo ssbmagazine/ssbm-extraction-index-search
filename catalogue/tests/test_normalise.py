@@ -300,11 +300,11 @@ class BuildHelperTests(unittest.TestCase):
     def test_near_name_holds(self):
         from types import SimpleNamespace as NS
 
-        def person(aid, bares, protected=False, status="public_serial", place="", hon=()):
+        def person(aid, bares, protected=False, status="public_named", place="", hon=()):
             art = NS(protected=protected, protected_why=["readers' page"] if protected else [],
                      child_piece=protected, edition=NS(id="2030-01"))
             return bc.Author(id=aid, key=aid, status=status, mentions=[
-                (art, NS(bare=b, child_markers=[], place=place, adult_markers=list(hon))) for b in bares])
+                (art, NS(bare=b, child_markers=[], place=place, adult_markers=list(hon), org=False)) for b in bares])
 
         people = [
             person("a-pin", ["ఎస్. కల్పిత పాఠకురాలు"], protected=True, status="review"),
@@ -324,11 +324,13 @@ class BuildHelperTests(unittest.TestCase):
         resolver = NS(initial_variants=INITIALS, configured={}, parse=None)
         bc.hold_near_names(authors, resolver, bc.PublishRules())
         held = {p.id for p in people if p.hold == "near_protected_name"}
-        self.assertEqual(held, {"a-longer", "a-variant", "a-same-town"})
-        self.assertEqual(authors["a-other"].status, "public_serial")
-        self.assertEqual(authors["a-other-town"].status, "public_serial")
+        # names shown: an adult marker (శ్రీమతి) wins, so neither the pin with
+        # one nor the candidate with one holds anybody
+        self.assertEqual(held, {"a-longer", "a-variant"})
+        self.assertEqual(authors["a-other"].status, "public_named")
+        self.assertEqual(authors["a-same-town"].status, "public_named")
+        self.assertEqual(authors["a-other-town"].status, "public_named")
         self.assertIn("a-pin", authors["a-longer"].reasons[0])
-        self.assertIn("a-pin2", authors["a-same-town"].reasons[0])
 
     def test_one_bare_word(self):
         self.assertTrue(bc.one_bare_word("కల్పిత"))
@@ -568,17 +570,12 @@ POET_CHILD = "కల్పితకవయిత్రి"  # a child's poem byli
 EVENT_TITLE = "ఉదాహరణపురం బాలవికాస్ వారోత్సవం"
 POEMS_TITLE = "మంచి కవితల మాల"
 FULL_EDITION_TEXT = "సంపూర్ణకల్పితసంచిక"  # only in a whole-edition fallback
+# Names shown (20 Dec 2026): only children's names, class mentions and what
+# only a whole-edition fallback holds stay out of the public files.
 PRIVATE = (
-    CHILD, CHILD2, CHILD3, CHILD4, REVIEW_ADULT, ONE_OFF, COMPETITOR, READER, FULL_EDITION_TEXT,
-    ONE_WORD, WINNER, LETTER, KID, KID_SURNAME, PARENT, GRANDCHILD,
-    ORGANISER, EVENT_CHILD, POET_CHILD, EVENT_TITLE, POEMS_TITLE,
+    CHILD, CHILD2, CHILD3, CHILD4, FULL_EDITION_TEXT, KID, KID_SURNAME, GRANDCHILD, EVENT_CHILD, POET_CHILD,
     "5వ తరగతి", "6వ తరగతి",
-) + CROWD
-# Fixture authors the editor has cleared (cleared_ids). Not cleared: everyone
-# else, ORGANISER included; being cleared does not get WINNER, LETTER,
-# COMPETITOR or READER_LONG named (protected pieces, a near spelling).
-CLEARED = (ADULT, f"శ్రీమతి {SERIAL2}", f"శ్రీమతి {READER_LONG}", f"శ్రీమతి {WINNER}", f"శ్రీ {LETTER}",
-           f"శ్రీమతి {COMPETITOR}")
+)
 
 
 def fixture_id(raw: str) -> str:
@@ -717,16 +714,16 @@ class EndToEndTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     @classmethod
-    def config_dir(cls, name, authors_extra=None, cleared=None, local=None):
+    def config_dir(cls, name, authors_extra=None, hidden=None, local=None):
         """A copy of the shipped series.json / authors.json, with changes
-        (cleared_ids: the fixture's CLEARED unless given)."""
+        (hidden_ids: none unless given)."""
         cfg = os.path.join(cls.tmp.name, "cfg-" + name)
         os.makedirs(cfg, exist_ok=True)
         shutil.copy(os.path.join(CAT, "series.json"), cfg)
         with open(os.path.join(CAT, "authors.json"), encoding="utf-8") as f:
             authors = json.load(f)
         authors["authors"] += authors_extra or []
-        authors["cleared_ids"] = [fixture_id(n) for n in CLEARED] if cleared is None else cleared
+        authors["hidden_ids"] = hidden or []
         write_json(os.path.join(cfg, "authors.json"), authors)
         if local is not None:
             write_json(os.path.join(cfg, bc.LOCAL_AUTHORS), {"authors": local})
@@ -769,7 +766,8 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(eds, sorted(eds))
         # recurring unconfigured title auto-included (5 editions >= 4, close together)
         auto = [s for s in self.cat["series"] if s.get("source") == "auto"]
-        self.assertEqual([s["name"] for s in auto], ["కొత్త శీర్షిక"])
+        # an adult's name in a recurring title is fine (names shown); a child's is not
+        self.assertEqual([s["name"] for s in auto], ["కొత్త శీర్షిక", f"{REVIEW_ADULT} కథలు"])
         # protected section keeps no titles, whatever the decoder spelling
         self.assertEqual(series["mee-page"]["count"], 10)
         self.assertTrue(all("title" not in e for e in series["mee-page"]["entries"]))
@@ -777,51 +775,43 @@ class EndToEndTests(unittest.TestCase):
         self.assertNotIn("ramayanam", series)
         self.assertEqual(self.stats["series"]["configured_waiting_for_instalments"], ["ramayanam"])
 
-    def test_only_serial_authors_are_named(self):
-        # Baba (allow-list), an adult in 3+ editions, an adult presenting a
-        # configured column in 2 editions. Nobody else: not the one with one
-        # bare word, nor the two with a byline in the text of a readers' page.
-        self.assertEqual(self.named(), {"భగవాన్ శ్రీ సత్యసాయి బాబా", ADULT, f"శ్రీమతి {SERIAL2}"})
+    def test_adults_are_named_by_default(self):
+        # Names shown: every adult the build can tell apart (an initial, a
+        # second name word, a place or an honorific), whatever the section;
+        # not one bare word, not a child.
+        self.assertEqual(self.named(), {
+            "భగవాన్ శ్రీ సత్యసాయి బాబా", ADULT, f"శ్రీమతి {SERIAL2}", f"శ్రీమతి {WINNER}", f"శ్రీ {LETTER}",
+            f"శ్రీమతి {READER}", f"శ్రీమతి {READER_LONG}", f"శ్రీమతి {ORGANISER}", f"శ్రీ {TRIBUTE}"})
         why = {r["name"]: r["why_not_published"]
                for r in csv.DictReader(io.StringIO(self.files["authors_review.csv"]))}
-        self.assertIn("one bare word in every byline", why[f"శ్రీమతి {ONE_WORD}"])
-        # a prize line and a "- <name>, <town>." letter in మీ పేజీ hold them
-        self.assertEqual(why[f"శ్రీమతి {WINNER}"],
-                         "byline in the text of a protected piece: section: మీ పేజీ (2010-02)")
-        self.assertEqual(why[f"శ్రీ {LETTER}"],
-                         "byline in the text of a protected piece: section: మీ పేజీ (2011-05)")
+        for one in (ONE_WORD, ONE_OFF, COMPETITOR, PARENT):
+            self.assertIn("one bare word in every byline", why[f"శ్రీమతి {one}"], one)
+        self.assertIn("child marker", why[CHILD])
         authors = {a["name"]: a for a in self.cat["authors"]}
         self.assertEqual(authors[ADULT]["roles"], ["written"])
         self.assertEqual(authors[ADULT]["place"], "హైదరాబాద్")
+        # a prize line and a letter on a readers' page do not hold an adult
+        self.assertIn(("2010-04", 31), [(e["edition"], e["page"]) for e in authors[f"శ్రీమతి {READER}"]["entries"]])
         # Baba credited on సాయిమాట only, not for the filler quote under బొమ్మల కథ
         baba = authors["భగవాన్ శ్రీ సత్యసాయి బాబా"]
         self.assertEqual({e.get("series") for e in baba["entries"]}, {"sai-mata"})
         self.assertEqual(self.stats["authors"]["public_allow_list"], 1)
-        self.assertEqual(self.stats["authors"]["public_serial"], 2)
+        self.assertEqual(self.stats["authors"]["public_named"], 8)
 
     def test_pieces_that_name_a_child(self):
-        # an event report naming children, and a merged page with a child's
-        # poem: no titles, nobody named for them, the children nowhere
-        self.assertEqual(self.stats["pieces_naming_a_child_in_text"], 3)
-        entries = self.cat["contributions"][0]["entries"]
-        for ed, page in (("2011-05", 45), ("2010-04", 47), ("2010-03", 49)):
-            e = [x for x in entries if (x["edition"], x["page"]) == (ed, page)]
-            self.assertEqual(len(e), 1, (ed, page))
-            self.assertNotIn("title", e[0])
-        # ADULT is not taken for a child: still named, but not for the report
-        # (their byline printed again in its text does not count against them)
-        adult = next(a for a in self.cat["authors"] if a["name"] == ADULT)
-        self.assertNotIn(45, [e["page"] for e in adult["entries"] if e["edition"] == "2011-05"])
-        # ORGANISER reaches 3 editions only through the report: not a serial author
-        why = {r["name"]: r["why_not_published"]
-               for r in csv.DictReader(io.StringIO(self.files["authors_review.csv"]))}
-        self.assertIn("not a serial author: 2 edition(s) outside protected pieces", why[f"శ్రీమతి {ORGANISER}"])
-        # the child's poem byline keeps that child out (child marker, in the
-        # text); the adult bylines in the text of such a piece do not count
+        # event reports naming a child, a merged page with a child's poem and
+        # the parent's piece: counted; an adult is never held back for them
+        self.assertEqual(self.stats["pieces_naming_a_child_in_text"], 4)
+        authors = {a["name"]: a for a in self.cat["authors"]}
+        pages = lambda name: {(e["edition"], e["page"]) for e in authors[name]["entries"]}  # noqa: E731
+        self.assertIn(("2011-05", 45), pages(ADULT))
+        self.assertIn(("2010-04", 47), pages(f"శ్రీమతి {ORGANISER}"))
+        # the child's poem byline in the text is nobody's credit and nowhere
+        # public; the adult bylines in the text of such a piece do not count
         args = bc.parse_args(["--db", self.db, "--site-issues", "", "--config-dir", self.cfg])
         build = bc.build_once(args, use_local=False)
-        self.assertIn(fixture_id(f"కె. {POET_CHILD}, 8వ తరగతి"), build.in_text)
         self.assertNotIn(self.adult_id, build.in_text)
+        self.assertNotIn(POET_CHILD, self.files["catalogue.json"])
 
     def test_individual_contributions_carry_no_names(self):
         groups = self.cat["contributions"]
@@ -836,7 +826,6 @@ class EndToEndTests(unittest.TestCase):
         titles = [e.get("title") for e in g["entries"]]
         self.assertIn("అతిథి వ్యాసం", titles)  # one-off adult: listed, not named
         self.assertIn("పెద్దల మాటలు", titles)  # five bylines on one line: nobody named
-        self.assertIn("సాధన 0", titles)  # held lookalike: listed, not named
         # a child's piece outside a protected section: listed, title withheld
         child_piece = [e for e in g["entries"] if e["edition"] == "2010-01" and e["page"] == 22]
         self.assertEqual(len(child_piece), 1)
@@ -882,40 +871,41 @@ class EndToEndTests(unittest.TestCase):
             for s in PRIVATE:
                 self.assertNotIn(s, self.files[name], f"{s!r} in {name}")
         # ...but the editor sees them in the private review file
-        for s in (CHILD, ONE_OFF, READER):
+        for s in (CHILD, ONE_OFF, REVIEW_ADULT):
             self.assertIn(s, self.files["authors_review.csv"])
 
     def test_auto_discovery_respects_privacy(self):
         props = {p["name"]: p for p in json.loads(self.files["proposals.json"])["proposals"]}
-        for t in (f"చి. {CHILD3} కవితలు", f"{CHILD4}, 5వ తరగతి", f"{REVIEW_ADULT} కథలు"):
+        for t in (f"చి. {CHILD3} కవితలు", f"{CHILD4}, 5వ తరగతి"):
             self.assertEqual(props[t]["status"], "blocked-privacy", t)
-        self.assertEqual(props["కొత్త శీర్షిక"]["status"], "auto-included")
-        self.assertEqual([s["id"] for s in self.cat["series"] if s.get("source") == "auto"],
-                         [props["కొత్త శీర్షిక"]["id"]])
+        for t in ("కొత్త శీర్షిక", f"{REVIEW_ADULT} కథలు"):  # an adult's name may title a series
+            self.assertEqual(props[t]["status"], "auto-included", t)
 
-    def test_competition_entry_is_protected(self):
-        self.assertFalse([a for a in self.cat["authors"] if COMPETITOR in a["name"]])
+    def test_a_competition_entry_does_not_hold_an_adult(self):
         self.assertEqual(self.stats["competition_entries_protected"], 1)
-        self.assertIn("story-competition entry", self.files["authors_review.csv"])
+        why = {r["name"]: r["why_not_published"]
+               for r in csv.DictReader(io.StringIO(self.files["authors_review.csv"]))}
+        # not named for the one bare word only, not for the competition
+        self.assertNotIn("story-competition entry", why[f"శ్రీమతి {COMPETITOR}"])
 
-    def test_near_spelling_of_a_protected_name_is_held(self):
-        # READER_LONG qualifies on its own (శ్రీమతి, 3 editions), but READER
-        # wrote on a readers' page: held, from the index alone (no local file)
-        self.assertNotIn(f"శ్రీమతి {READER_LONG}", self.named())
-        self.assertEqual(self.stats["authors"]["held_although_otherwise_qualified"], {"near_protected_name": 1})
-        self.assertIn("close to a name that is not named", self.files["authors_review.csv"])
+    def test_near_spellings_do_not_hold_adults(self):
+        # READER (a readers' page) and READER_LONG (3 editions) both carry
+        # శ్రీమతి: an adult marker wins, both are named
+        self.assertIn(f"శ్రీమతి {READER_LONG}", self.named())
+        self.assertIn(f"శ్రీమతి {READER}", self.named())
+        self.assertEqual(self.stats["authors"]["held_although_otherwise_qualified"], {})
 
     def test_children_named_in_titles(self):
         # a parent's piece about their son is protected; a grandparent's
         # piece keeps its byline but the title naming the grandchild goes
         self.assertEqual(self.stats["parent_pieces_protected"], 1)
-        self.assertEqual(self.stats["title_redactions"].get("child_context"), 1)
+        self.assertEqual(self.stats["title_redactions"].get("child_context"), 2)
         entries = [e for e in self.cat["contributions"][0]["entries"] if e["edition"] in ("2010-02", "2010-04")]
         for page in (38, 39):
             e = [x for x in entries if x["page"] == page]
             self.assertEqual(len(e), 1, page)
             self.assertNotIn("title", e[0])
-        self.assertIn("parent", self.files["authors_review.csv"])
+        self.assertNotIn(f"శ్రీమతి {PARENT}", self.named())  # one bare word
 
     def test_spilled_byline_of_the_article_before(self):
         # ADULT's byline at the top of the next page (a readers' page) does
@@ -923,48 +913,38 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn(ADULT, self.named())
 
     def test_running_text_switch(self):
-        # default (children_and_uncleared): an adult with a byline who is not
-        # named may still be named in another piece's title; "unnamed" withholds it
-        title = f"{TRIBUTE} గారికి నివాళి"
-        self.assertEqual(self.stats["running_text_names"], "children_and_uncleared")
+        # default (children_and_hidden): an adult who is not named (one bare
+        # word) may still be named in a title; "unnamed" withholds it
+        title = f"{REVIEW_ADULT} కథలు"
+        self.assertEqual(self.stats["running_text_names"], "children_and_hidden")
         self.assertIn(title, self.files["catalogue.json"])
+        self.assertIn(f"{TRIBUTE} గారికి నివాళి", self.files["catalogue.json"])
         cfg = self.config_dir("strict")
         with open(os.path.join(cfg, "series.json"), encoding="utf-8") as f:
             series = json.load(f)
         series["settings"]["running_text_names"] = "unnamed"
         write_json(os.path.join(cfg, "series.json"), series)
         files = self.run_build("strict", cfg)
-        self.assertNotIn(title, files["catalogue.json"])
-        self.assertNotIn(TRIBUTE, files["catalogue.json"])
+        self.assertNotIn(REVIEW_ADULT, files["catalogue.json"])
         series["settings"]["running_text_names"] = "everyone"
         write_json(os.path.join(cfg, "series.json"), series)
         with self.assertRaises(SystemExit):
             self.run_build("bad-policy", cfg)
 
-    def test_local_names_in_titles_need_withheld_refs(self):
-        # a name pinned in authors.local.json must not stay in a public title:
-        # the build stops and lists the article ref to withhold
-        local = [{"id": "kalpita-peddayana", "name": f"శ్రీ {TRIBUTE}"}]
-        files, _, errors = self.run_build("loc-title", self.config_dir("loc-title", local=local), everything=True)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("withhold_title_refs", errors[0])
-        self.assertNotIn(TRIBUTE, errors[0])
-        ref = next(e["ref"] for a in self.cat["authors"] for e in a["entries"] if e.get("title") == f"{TRIBUTE} గారికి నివాళి")
-        self.assertIn(ref, errors[0])
-        # with the ref committed, a fresh clone and the local build agree
-        def withheld(name, local=None):
-            cfg = self.config_dir(name, local=local)
-            with open(os.path.join(cfg, "series.json"), encoding="utf-8") as f:
-                series = json.load(f)
-            series["settings"]["withhold_title_refs"] = [ref]
-            write_json(os.path.join(cfg, "series.json"), series)
-            return cfg
-        files, _, errors = self.run_build("loc-ok", withheld("loc-ok", local), everything=True)
+    def test_hidden_people_stay_out_of_titles(self):
+        # someone hidden on request (hidden_ids, and a private
+        # authors.local.json entry): not named, and their name in another
+        # piece's title goes, on a fresh clone too
+        tid = next(a["id"] for a in self.cat["authors"] if a["name"] == f"శ్రీ {TRIBUTE}")
+        local = [{"id": "kalpita-peddayana", "name": f"శ్రీ {TRIBUTE}", "visibility": "hidden"}]
+        files, _, errors = self.run_build("loc-title", self.config_dir("loc-title", hidden=[tid], local=local),
+                                          everything=True)
         self.assertEqual(errors, [])
-        fresh = self.run_build("loc-fresh", withheld("loc-fresh"))
+        fresh = self.run_build("loc-fresh", self.config_dir("loc-fresh", hidden=[tid]))
         for k in bc.PUBLIC_FILES:
             self.assertEqual(files[k], fresh[k], k)
         self.assertNotIn(TRIBUTE, fresh["catalogue.json"])
+        self.assertEqual(json.loads(fresh["stats.json"])["authors"]["hidden"], 1)
 
     def test_site_list_does_not_change_public_files(self):
         # a fresh clone without the site repo next door writes the same files
@@ -994,44 +974,36 @@ class EndToEndTests(unittest.TestCase):
 
     def test_allow_list_must_pass_child_safety(self):
         cfg = self.config_dir("allow", authors_extra=[
-            {"id": "kalpita-poti", "name": f"శ్రీమతి {COMPETITOR}", "visibility": "public"}])
+            {"id": "kalpita-baludu", "name": CHILD, "visibility": "public"}])
         files = self.run_build("allow", cfg)
-        self.assertNotIn(f"శ్రీమతి {COMPETITOR}", self.named(json.loads(files["catalogue.json"])))
-        self.assertIn("allow-listed, but appears in a protected section", files["authors_review.csv"])
+        self.assertNotIn(CHILD, self.named(json.loads(files["catalogue.json"])))
+        self.assertIn("allow-listed, but child marker", files["authors_review.csv"])
 
-    def test_only_cleared_serial_authors_are_named(self):
-        cleared = [fixture_id(n) for n in CLEARED if n != ADULT]
-        files, warnings, errors = self.run_build("hold", self.config_dir("hold", cleared=cleared), everything=True)
-        self.assertEqual(errors, [])
+    def test_hidden_ids_opt_out(self):
+        files = self.run_build("hide", self.config_dir("hide", hidden=[self.adult_id]))
         self.assertNotIn(ADULT, self.named(json.loads(files["catalogue.json"])))
-        self.assertEqual(json.loads(files["stats.json"])["authors"]["held_although_otherwise_qualified"],
-                         {"near_protected_name": 1, "not_cleared": 1})
-        # the build lists the id (never the name) for the editor
-        w = [x for x in warnings if "qualify as serial authors" in x]
-        self.assertEqual(len(w), 1)
-        self.assertIn(self.adult_id, w[0])
-        self.assertNotIn(ADULT, w[0])
-        # ...and the cleared ids it does not name (here: held by the child-safety checks)
-        stale = [x for x in warnings if "cleared_ids lists" in x]
-        self.assertEqual(len(stale), 1)
-        self.assertIn(fixture_id(f"శ్రీమతి {WINNER}"), stale[0])
-        self.assertNotIn(WINNER, stale[0])
-        # the old list of held ids is refused
-        cfg = self.config_dir("old-holds")
-        with open(os.path.join(cfg, "authors.json"), encoding="utf-8") as f:
-            authors = json.load(f)
-        authors["hold_ids"] = []
-        write_json(os.path.join(cfg, "authors.json"), authors)
-        with self.assertRaises(SystemExit):
-            self.run_build("old-holds", cfg)
+        self.assertEqual(json.loads(files["stats.json"])["authors"]["hidden"], 1)
+        # the old lists of cleared and held ids are refused
+        for old in ("cleared_ids", "hold_ids"):
+            cfg = self.config_dir("old-" + old)
+            with open(os.path.join(cfg, "authors.json"), encoding="utf-8") as f:
+                authors = json.load(f)
+            authors[old] = []
+            write_json(os.path.join(cfg, "authors.json"), authors)
+            with self.assertRaises(SystemExit):
+                self.run_build("old-" + old, cfg)
 
     def test_committed_pins(self):
-        # a different spelling of someone pinned in review is held too
+        # a committed review pin on someone's spelling holds them ...
         cfg = self.config_dir("pin", authors_extra=[
-            {"id": "kalpita-rachayata", "name": "కల్పిత రచయత", "visibility": "review"}])
+            {"id": "kalpita-rachayita", "name": ADULT, "visibility": "review"}])
         files = self.run_build("pin", cfg)
         self.assertNotIn(ADULT, self.named(json.loads(files["catalogue.json"])))
-        self.assertIn("close to a name that is not named (kalpita-rachayata)", files["authors_review.csv"])
+        # ... but a near spelling does not hold an adult (డా॥: an adult marker)
+        cfg = self.config_dir("pin-near", authors_extra=[
+            {"id": "kalpita-rachayata", "name": "కల్పిత రచయత", "visibility": "review"}])
+        files = self.run_build("pin-near", cfg)
+        self.assertIn(ADULT, self.named(json.loads(files["catalogue.json"])))
 
     def test_local_file_never_changes_public_files(self):
         # local merges and pins of people who are not named anyway: the
@@ -1045,31 +1017,20 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn("kalpita-vyakti", files["authors_review.csv"])  # private files use it
         self.assertEqual([w for w in warnings if "qualify as serial authors" in w], [])  # nothing to commit
 
-    def test_local_pin_must_not_be_cleared(self):
-        local = [{"id": "kalpita-rachayita", "name": ADULT}]
+    def test_local_hidden_entry_needs_hidden_ids(self):
+        local = [{"id": "kalpita-rachayita", "name": ADULT, "visibility": "hidden"}]
         with self.assertRaises(bc.HoldDrift) as cm:
             self.run_build("drift", self.config_dir("drift", local=local))
         self.assertIn(self.adult_id, cm.exception.errors[0])
-        self.assertIn("cleared_ids", cm.exception.errors[0])
+        self.assertIn("hidden_ids", cm.exception.errors[0])
         self.assertNotIn(ADULT, cm.exception.errors[0])
-        # with the id taken out of cleared_ids, a fresh clone holds the same
-        # people, and nothing in the committed files says who is held
-        uncleared = [fixture_id(n) for n in CLEARED if n != ADULT]
-        with_local = self.run_build("held", self.config_dir("held", cleared=uncleared, local=local))
-        fresh = self.run_build("fresh", self.config_dir("fresh", cleared=uncleared))
+        # with the id in hidden_ids, a fresh clone hides the same people, and
+        # nothing in the committed files says who it is
+        with_local = self.run_build("held", self.config_dir("held", hidden=[self.adult_id], local=local))
+        fresh = self.run_build("fresh", self.config_dir("fresh", hidden=[self.adult_id]))
         for k in bc.PUBLIC_FILES:
             self.assertEqual(with_local[k], fresh[k], k)
         self.assertNotIn(ADULT, self.named(json.loads(fresh["catalogue.json"])))
-        # a pinned name whose id is cleared stops the build, even if the
-        # rules do not name that person today
-        tatayya = fixture_id("శ్రీ కల్పితతాతయ్య")
-        _, _, errors = self.run_build(
-            "pin-cleared",
-            self.config_dir("pin-cleared", cleared=[fixture_id(n) for n in CLEARED] + [tatayya],
-                            local=[{"id": "kalpita-tatayya", "name": "శ్రీ కల్పితతాతయ్య"}]),
-            everything=True)
-        self.assertEqual(len(errors), 1)
-        self.assertIn(tatayya, errors[0])
         # and a local entry cannot ask to be published
         with self.assertRaises(SystemExit):
             self.run_build("bad", self.config_dir("bad", local=[{"id": "x", "name": ADULT, "visibility": "public"}]))

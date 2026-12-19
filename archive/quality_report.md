@@ -1,8 +1,8 @@
 # Search index quality report
 
-Masters: 165 · indexed-good: 161 · indexed-degraded: 4 · not-indexed: 0
+Masters: 168 · indexed-good: 164 · indexed-degraded: 4 · not-indexed: 0
 
-Pages: 4643 · articles: 3109 · catalogue entries: 4227 · articles sharing a body: 380
+Pages: 4724 · articles: 3147 · catalogue entries: 4300 · articles sharing a body: 382
 
 Leftover = undecoded glyph bytes per character of Telugu-font text (English text is not counted; a curly quote inside a Telugu word is, and so is an Anu 6 ళ-vattu after a consonant other than ళ: 0 in all; a control or private-use character, a glyph the PDF could not name: 1 in all; and one consonant written three times, X్X్X: 0 in all). More than one control character or X్X్X per 10,000 characters marks an edition as degraded. Body share = text that falls inside an article from the contents page. Title match = contents titles found on the page they point to (after the cover-page offset). Shared = articles whose body is the same text as another article's (contents entries that start on the same page share it), so body share overstates segmentation there.
 
@@ -150,6 +150,7 @@ Leftover = undecoded glyph bytes per character of Telugu-font text (English text
 | 2023-10 | indexed-good | 28 | anu7/macroman | 0.016% | 1 | 11 | 0 | 95% | 16 | 3 (2) | 100% |  |
 | 2023-11 | indexed-good | 28 | anu7/macroman | 0.016% | 2 | 11 | 0 | 94% | 18 | 3 (2) | 100% |  |
 | 2023-12 | indexed-good | 28 | anu7/macroman | 0.039% | 0 | 11 | 0 | 95% | 18 | 3 (2) | 100% |  |
+| 2024-07 | indexed-good | 25 | anu7/macroman | 0.017% | 1 | 9 | 0 | 91% | 18 | 1 (0) | 100% |  |
 | 2024-08 | indexed-good | 24 | anu7/macroman | 0.017% | 0 | 10 | 0 | 95% | 19 | 1 (0) | 90% |  |
 | 2024-10 | indexed-good | 28 | anu7/macroman | 0.010% | 1 | 11 | 0 | 94% | 23 | 3 (2) | 100% |  |
 | 2024-11 | indexed-good | 28 | anu7/macroman | 0.008% | 4 | 12 | 0 | 94% | 22 | 3 (2) | 100% |  |
@@ -172,4 +173,6 @@ Leftover = undecoded glyph bytes per character of Telugu-font text (English text
 | 2026-04 | indexed-good | 28 | anu7/macroman | 0.023% | 0 | 15 | 0 | 95% | 28 | 3 (2) | 100% |  |
 | 2026-06 | indexed-good | 28 | anu7/macroman | 0.006% | 0 | 9 | 2 | 96% | 19 | 3 (2) | 100% |  |
 | 2026-07 | indexed-good | 28 | anu7/macroman | 0.015% | 1 | 11 | 0 | 95% | 21 | 3 (2) | 100% |  |
+| 2026-08 | indexed-good | 28 | anu7/macroman | 0.023% | 1 | 15 | 0 | 95% | 29 | 3 (2) | 100% |  |
 | 2026-09 | indexed-good | 28 | anu7/macroman | 0.013% | 0 | 13 | 0 | 94% | 24 | 3 (2) | 100% |  |
+| 2026-10 | indexed-good | 28 | anu7/macroman | 0.013% | 0 | 14 | 2 | 94% | 26 | 3 (2) | 100% |  |

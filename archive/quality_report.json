@@ -1,15 +1,15 @@
 {
- "database": "ssbm_archive.next.db",
- "masters": 165,
+ "database": "ssbm_archive.db",
+ "masters": 168,
  "status_counts": {
-  "indexed-good": 161,
+  "indexed-good": 164,
   "indexed-degraded": 4
  },
  "totals": {
-  "pages": 4643,
-  "articles": 3109,
-  "catalogue_entries": 4227,
-  "articles_sharing_body": 380,
+  "pages": 4724,
+  "articles": 3147,
+  "catalogue_entries": 4300,
+  "articles_sharing_body": 382,
   "misread_vattu": 0,
   "control_chars": 1,
   "tripled_consonants": 0
@@ -6303,6 +6303,50 @@
    "reasons": []
   },
   {
+   "edition_id": "2024-07",
+   "title": "SSBM Jul 2024",
+   "year": 2024,
+   "month": 7,
+   "pages": 25,
+   "decoded_chars": 36120,
+   "telugu_run_chars": 30221,
+   "latin_leftover_rate": 0.00017,
+   "invalid_sequence_rate": 0.0,
+   "top_leftovers": [
+    "’"
+   ],
+   "misread_vattu": 0,
+   "control_chars": 0,
+   "tripled_consonants": 0,
+   "split_matra_count": 1,
+   "dominant_layout": "anu7",
+   "dominant_source": "macroman",
+   "undecodable_fonts": 0,
+   "undecodable_chars": 0,
+   "articles": 9,
+   "articles_sharing_body": 0,
+   "body_share_in_articles": 0.907,
+   "repaired_words": null,
+   "repaired_words_attested": null,
+   "catalogue_entries": 18,
+   "catalogue_by_kind": {
+    "author": 7,
+    "heading": 9,
+    "series": 2
+   },
+   "toc_pages": [
+    1
+   ],
+   "toc_parser": "v2",
+   "toc_entries": 9,
+   "page_offset": 0,
+   "toc_title_match_rate": 1.0,
+   "review_flags": [],
+   "articles_needing_review": 0,
+   "status": "indexed-good",
+   "reasons": []
+  },
+  {
    "edition_id": "2024-08",
    "title": "SSBM Aug 2024",
    "year": 2024,
@@ -7301,6 +7345,54 @@
    "reasons": []
   },
   {
+   "edition_id": "2026-08",
+   "title": "SSBM Aug 2026",
+   "year": 2026,
+   "month": 8,
+   "pages": 28,
+   "decoded_chars": 41764,
+   "telugu_run_chars": 34725,
+   "latin_leftover_rate": 0.00023,
+   "invalid_sequence_rate": 3e-05,
+   "top_leftovers": [
+    "’",
+    "£",
+    "X",
+    "Á",
+    "f"
+   ],
+   "misread_vattu": 0,
+   "control_chars": 0,
+   "tripled_consonants": 0,
+   "split_matra_count": 1,
+   "dominant_layout": "anu7",
+   "dominant_source": "macroman",
+   "undecodable_fonts": 0,
+   "undecodable_chars": 0,
+   "articles": 15,
+   "articles_sharing_body": 0,
+   "body_share_in_articles": 0.948,
+   "repaired_words": null,
+   "repaired_words_attested": null,
+   "catalogue_entries": 29,
+   "catalogue_by_kind": {
+    "author": 11,
+    "heading": 15,
+    "series": 3
+   },
+   "toc_pages": [
+    3
+   ],
+   "toc_parser": "v2",
+   "toc_entries": 15,
+   "page_offset": 2,
+   "toc_title_match_rate": 1.0,
+   "review_flags": [],
+   "articles_needing_review": 0,
+   "status": "indexed-good",
+   "reasons": []
+  },
+  {
    "edition_id": "2026-09",
    "title": "SSBM Sep 2026",
    "year": 2026,
@@ -7338,6 +7430,52 @@
    ],
    "toc_parser": "v2",
    "toc_entries": 13,
+   "page_offset": 2,
+   "toc_title_match_rate": 1.0,
+   "review_flags": [],
+   "articles_needing_review": 0,
+   "status": "indexed-good",
+   "reasons": []
+  },
+  {
+   "edition_id": "2026-10",
+   "title": "SSBM Oct 2026",
+   "year": 2026,
+   "month": 10,
+   "pages": 28,
+   "decoded_chars": 38190,
+   "telugu_run_chars": 30962,
+   "latin_leftover_rate": 0.00013,
+   "invalid_sequence_rate": 0.0,
+   "top_leftovers": [
+    "’",
+    "b",
+    "ì"
+   ],
+   "misread_vattu": 0,
+   "control_chars": 0,
+   "tripled_consonants": 0,
+   "split_matra_count": 0,
+   "dominant_layout": "anu7",
+   "dominant_source": "macroman",
+   "undecodable_fonts": 0,
+   "undecodable_chars": 0,
+   "articles": 14,
+   "articles_sharing_body": 2,
+   "body_share_in_articles": 0.945,
+   "repaired_words": null,
+   "repaired_words_attested": null,
+   "catalogue_entries": 26,
+   "catalogue_by_kind": {
+    "author": 9,
+    "heading": 14,
+    "series": 3
+   },
+   "toc_pages": [
+    3
+   ],
+   "toc_parser": "v2",
+   "toc_entries": 14,
    "page_offset": 2,
    "toc_title_match_rate": 1.0,
    "review_flags": [],

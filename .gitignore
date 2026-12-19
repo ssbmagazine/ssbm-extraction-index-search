@@ -4,7 +4,11 @@ __pycache__/
 *.pyo
 .ssbm_archive.db.bak
 ssbm_archive.db
-archive/
+ssbm_archive.*.db
+ssbm_archive.db-journal
+archive/*
+!archive/quality_report.json
+!archive/quality_report.md
 extracted_jsons/
 extracted_txts/
 *.png

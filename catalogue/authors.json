@@ -1,0 +1,96 @@
+{
+  "_help": "Canonical authors for the catalogue. Only serial authors are named (see README.md, 'Who is named'); every other bylined piece is an unnamed individual contribution. This file is committed to a public repo: never put a child's name here, and keep merges and notes for people who are not cleared in the git-ignored authors.local.json. visibility: public (allow-list, still subject to the child-safety checks), hidden (never name), review (keep in the review file), auto or missing (the rules decide). cleared_ids: the serial authors the editor has cleared; the rules name nobody else (whoever else qualifies is held as not_cleared, and the build lists their ids in a warning). An id is a short hash of one spelling of a name; these ids are the ones catalogue.json names anyway, so the list reveals nothing more. Being cleared does not override the child-safety checks or the holds.",
+  "settings": {
+    "serial_min_editions": 3,
+    "serial_min_instalments": 2,
+    "require_adult_marker": true,
+    "near_name_ratio": 0.8,
+    "near_protected_min_words": 2,
+    "max_bylines_per_article": 4,
+    "similar_threshold": 0.84,
+    "byline_mining": {
+      "enabled": true,
+      "head_lines": 14,
+      "tail_lines": 8
+    },
+    "name_fixes": [
+      {
+        "pattern": "(?<![\u0c15-\u0c39\u0c58-\u0c5a\u0c3c])\u0c3f",
+        "replace": "జి",
+        "note": "Decoder drops the జ glyph before ి (ింకల వేట -> జింకల వేట, ిల్లా -> జిల్లా)."
+      },
+      {
+        "pattern": "([\u0c15-\u0c39])([\u0c3e-\u0c4c])\\s+(\u0c4d[\u0c15-\u0c39])",
+        "replace": "\\1\\3\\2",
+        "note": "Vowel sign split from a conjunct (లక్షి ్మ -> లక్ష్మి)."
+      }
+    ],
+    "initial_variants": {
+      "ఎమ్": "ఎం",
+      "యమ్": "ఎం",
+      "యం": "ఎం",
+      "యస్": "ఎస్",
+      "యన్": "ఎన్",
+      "యల్": "ఎల్"
+    },
+    "place_variants": {
+      "హైదరాబాదు": "హైదరాబాద్",
+      "సికింద్రాబాదు": "సికింద్రాబాద్",
+      "సికిందరాబాదు": "సికింద్రాబాద్",
+      "సికిందరాబాద్": "సికింద్రాబాద్",
+      "విశాఖపట్టణం": "విశాఖపట్నం",
+      "విశాఖపట్టణము": "విశాఖపట్నం"
+    }
+  },
+  "authors": [
+    {
+      "id": "baba",
+      "name": "భగవాన్ శ్రీ సత్యసాయి బాబా",
+      "gloss": "Bhagavan Sri Sathya Sai Baba",
+      "visibility": "public",
+      "special": "baba",
+      "entries": "attributed_series_only",
+      "aliases": [
+        "బాబా",
+        "స్వామి",
+        "భగవాన్ బాబా",
+        "సత్యసాయి బాబా",
+        "శ్రీ సత్యసాయి బాబా",
+        "భగవాన్ శ్రీ సత్యసాయి బాబా",
+        "భగవాన్ శ్రీ సత్యసాయిబాబా"
+      ],
+      "note": "'- బాబా' at the foot of a page is usually a filler quote, so Baba is credited only on series marked \"attribution\": \"baba\" in series.json."
+    },
+    {
+      "id": "swarnakumari",
+      "name": "డా॥ స్వర్ణకుమారి",
+      "aliases": ["వి.జి.ఎం. స్వర్ణకుమారి"],
+      "note": "Bible column presenter 2003; initials partly garbled by the decoder."
+    },
+    {
+      "id": "a-kmgmjhfs",
+      "name": "శ్రీమతి హెచ్. సరోజినీ శ్రీనివాసులు",
+      "aliases": ["శ్రీమతి సరోజినీ శ్రీనివాసులు"],
+      "note": "భజగోవిందం presenter 2022-2023, later pieces with the initial; one person. The id is the one the rules gave the spelling without the initial (kept so links stay stable)."
+    }
+  ],
+  "cleared_ids": [
+    "a-bklthqbd",
+    "a-bknmjbqs",
+    "a-fkhpptkp",
+    "a-gchllcng",
+    "a-hcffcdnp",
+    "a-jgtkhbdc",
+    "a-kmgmjhfs",
+    "a-kqffnqpb",
+    "a-lltbdsts",
+    "a-mrtdhhql",
+    "a-nhgpflks",
+    "a-npspfljm",
+    "a-rhnbctcn",
+    "a-rksrkpfj",
+    "a-rqrcsgst",
+    "a-tqmcrdmg",
+    "swarnakumari"
+  ]
+}

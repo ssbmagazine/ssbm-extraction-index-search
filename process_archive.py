@@ -35,12 +35,16 @@ MONTH_NAMES = {
 
 
 def edition_id_from_pdf(pdf_path: str) -> str:
-    """Support jan2002.pdf and issues/YYYY/MM.pdf → YYYY-MM."""
+    """Support jan2002.pdf, issues/YYYY/MM.pdf → YYYY-MM and special
+    editions issues/YYYY/special-<name>.pdf → YYYY-special-<name> (the ids
+    the site's issues.json uses)."""
     path = Path(pdf_path)
     parent = path.parent.name
     stem = path.stem
     if parent.isdigit() and len(parent) == 4 and re.fullmatch(r"\d{2}", stem):
         return f"{parent}-{stem}"
+    if parent.isdigit() and len(parent) == 4 and re.fullmatch(r"special-[a-z0-9-]+", stem.lower()):
+        return f"{parent}-{stem.lower()}"
     if re.fullmatch(r"\d{4}-\d{2}", stem):
         return stem
     # legacy jan2002
@@ -55,6 +59,11 @@ def parse_year_month_from_path(pdf_path: str):
         year, month = int(m.group(1)), int(m.group(2))
         title = f"SSBM {MONTH_NAMES.get(month, str(month)).capitalize()} {year}"
         return title, year, month
+    m = re.fullmatch(r"(\d{4})-special-([a-z0-9-]+)", eid)
+    if m:
+        # special editions have no month (issues.json: month null)
+        name = " ".join(w.capitalize() for w in m.group(2).split("-"))
+        return f"SSBM Special {name} {m.group(1)}", int(m.group(1)), None
     return parse_edition_info(pdf_path)
 
 
@@ -148,6 +157,32 @@ def process_one(
     }
 
 
+def resegment_one(pdf_path: str, out_root: str, db_path: str) -> dict:
+    """Rebuild articles + catalogue from an existing raw_extract.json (no PDF
+    extraction), then index. For contents-parser / catalogue changes."""
+    eid = edition_id_from_pdf(pdf_path)
+    edition_dir = os.path.join(out_root, eid)
+    raw_path = os.path.join(edition_dir, "raw_extract.json")
+    if not os.path.exists(raw_path):
+        return {"edition_id": eid, "status": "missing_raw_extract"}
+    with open(raw_path, encoding="utf-8") as f:
+        data = json.load(f)
+    title, year, month = parse_year_month_from_path(pdf_path)
+    print(f"[segment+catalog] {eid}")
+    result = export_edition_archive(
+        data, edition_id=eid, out_dir=edition_dir, year=year, month=month, title=title
+    )
+    print(f"[index] {eid}")
+    index_archive_edition(edition_dir, db_path)
+    return {
+        "edition_id": eid,
+        "status": "resegmented",
+        "articles": len(result["articles"]),
+        "catalog": len(result.get("catalog") or []),
+        "needs_review_articles": sum(1 for a in result["articles"] if a.get("review_flags")),
+    }
+
+
 def verify_only(edition_dir: str, max_pages: int | None = None) -> dict:
     from verify_ocr import verify_and_write
 
@@ -155,7 +190,7 @@ def verify_only(edition_dir: str, max_pages: int | None = None) -> dict:
         extracted = json.load(f)
     with open(os.path.join(edition_dir, "edition.json"), encoding="utf-8") as f:
         ed = json.load(f)
-    pdf = ed.get("pdf_path") or extracted.get("pdf_path")
+    pdf = extracted.get("pdf_path") or ed.get("pdf_path")
     report = verify_and_write(pdf, extracted, edition_dir, max_pages=max_pages)
     return {"edition_id": ed.get("id"), "flags": report.get("flags"), "status": "verified"}
 
@@ -184,6 +219,12 @@ def main():
     parser.add_argument("--verify-only", metavar="EDITION_DIR", help="Re-run OCR verify only")
     parser.add_argument("--verify-max-pages", type=int, default=None)
     parser.add_argument(
+        "--resegment",
+        action="store_true",
+        help="Rebuild articles/catalogue from existing raw_extract.json files and re-index "
+        "(no PDF extraction; for contents-parser changes)",
+    )
+    parser.add_argument(
         "--year",
         type=int,
         help="Only process this year when scanning issues tree",
@@ -210,6 +251,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     summary = []
     for pdf in pdfs:
+        if args.resegment:
+            summary.append(resegment_one(pdf, args.out, args.database))
+            continue
         summary.append(
             process_one(
                 pdf,

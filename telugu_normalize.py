@@ -8,6 +8,10 @@ import unicodedata
 _SPLIT_VIRAMA = re.compile(
     r"([క-హౘ-ౚ])[ \u00a0\u200b\u200c\u200d]+(్[క-హౘ-ౚ])"
 )
+# Vowel sign typed before a trailing vattu, split by a space: లక్షి ్మ → లక్ష్మి
+_SPLIT_VATTU_AFTER_MATRA = re.compile(
+    r"([క-హౘ-ౚ])([ా-ౄె-ౌౕౖ])[ \u00a0\u200b]+(్[క-హౘ-ౚ])"
+)
 # Orphan space before combining matra
 _SPLIT_MATRA = re.compile(
     r"([క-హౘ-ౚ](?:్[క-హౘ-ౚ])*)[ \u00a0\u200b]+([ా-ౄె-ౌౕౖఁ-ః])"
@@ -19,8 +23,6 @@ _WORD_FIXES = [
     (re.compile(r"సంరాతాన్ని"), "సంగీతాన్ని"),
     (re.compile(r"సంరాతాన్ని"), "సంగీతాన్ని"),
     (re.compile(r"సంరాత"), "సంగీత"),
-    (re.compile(r"మీ పేి"), "మీ పేరు"),
-    (re.compile(r"పేి"), "పేరు"),
 ]
 
 
@@ -31,6 +33,7 @@ def normalize_telugu_text(text: str) -> str:
     # Iterate until stable — conjuncts can chain
     for _ in range(5):
         nxt = _SPLIT_VIRAMA.sub(r"\1\2", out)
+        nxt = _SPLIT_VATTU_AFTER_MATRA.sub(r"\1\3\2", nxt)
         nxt = _SPLIT_MATRA.sub(r"\1\2", nxt)
         if nxt == out:
             break

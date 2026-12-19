@@ -21,6 +21,15 @@ if sys.platform == "win32":
 app = Flask(__name__)
 DB_PATH = "ssbm_archive.db"
 ARCHIVE_ROOT = "archive"
+# editions.pdf_path is site-relative ("issues/2025/04.pdf"); masters live in
+# the site repository next to this one
+SITE_PUBLIC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ssbmagazine", "public"))
+
+
+def _local_pdf(path):
+    if path and not os.path.isabs(path):
+        return os.path.join(SITE_PUBLIC, path)
+    return path
 
 PAGE_TMPL = """
 <!doctype html>
@@ -201,17 +210,17 @@ def pdf_page_image(edition_id, page):
     cursor.execute("SELECT pdf_path FROM editions WHERE id = ?", (edition_id,))
     row = cursor.fetchone()
     db.close()
-    if not row or not row[0] or not os.path.exists(row[0]):
+    if not row or not row[0] or not os.path.exists(_local_pdf(row[0])):
         # try archive edition.json
         ej = os.path.join(ARCHIVE_ROOT, edition_id, "edition.json")
         pdf_path = None
         if os.path.exists(ej):
             with open(ej, encoding="utf-8") as f:
-                pdf_path = json.load(f).get("pdf_path")
+                pdf_path = _local_pdf(json.load(f).get("pdf_path"))
         if not pdf_path or not os.path.exists(pdf_path):
             return "PDF missing", 404
     else:
-        pdf_path = row[0]
+        pdf_path = _local_pdf(row[0])
 
     import fitz
 

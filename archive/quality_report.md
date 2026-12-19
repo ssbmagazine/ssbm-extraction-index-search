@@ -1,8 +1,8 @@
 # Search index quality report
 
-Masters: 156 · indexed-good: 153 · indexed-degraded: 3 · not-indexed: 0
+Masters: 165 · indexed-good: 161 · indexed-degraded: 4 · not-indexed: 0
 
-Pages: 4425 · articles: 2953 · catalogue entries: 4042 · articles sharing a body: 366
+Pages: 4643 · articles: 3109 · catalogue entries: 4227 · articles sharing a body: 380
 
 Leftover = undecoded glyph bytes per character of Telugu-font text (English text is not counted; a curly quote inside a Telugu word is, and so is an Anu 6 ళ-vattu after a consonant other than ళ: 0 in all; a control or private-use character, a glyph the PDF could not name: 1 in all; and one consonant written three times, X్X్X: 0 in all). More than one control character or X్X్X per 10,000 characters marks an edition as degraded. Body share = text that falls inside an article from the contents page. Title match = contents titles found on the page they point to (after the cover-page offset). Shared = articles whose body is the same text as another article's (contents entries that start on the same page share it), so body share overstates segmentation there.
 
@@ -79,11 +79,19 @@ Leftover = undecoded glyph bytes per character of Telugu-font text (English text
 | 2007-10 | indexed-good | 24 | anu6/macroman | 0.010% | 1 | 20 | 2 | 96% | 25 | 1 (0) | 95% |  |
 | 2007-11 | indexed-good | 32 | anu6/macroman | 0.007% | 1 | 22 | 0 | 97% | 25 | 1 (0) | 96% |  |
 | 2007-12 | indexed-good | 24 | anu6/macroman | 0.003% | 3 | 20 | 3 | 96% | 24 | 1 (0) | 100% |  |
+| 2008-01 | indexed-good | 24 | anu6/macroman | 0.010% | 0 | 18 | 4 | 92% | 22 | 1 (0) | 100% |  |
+| 2008-02 | indexed-good | 24 | anu6/macroman | 0.017% | 4 | 16 | 2 | 96% | 17 | 1 (0) | 100% |  |
+| 2008-03 | indexed-good | 24 | anu6/macroman | 0.000% | 0 | 18 | 0 | 96% | 21 | 1 (0) | 100% |  |
+| 2008-04 | indexed-good | 25 | anu6/macroman | 0.004% | 1 | 16 | 4 | 96% | 19 | 1 (0) | 94% |  |
+| 2008-05 | indexed-good | 24 | anu6/macroman | 0.007% | 5 | 15 | 0 | 96% | 18 | 1 (0) | 87% |  |
+| 2008-06 | indexed-good | 24 | anu6/macroman | 0.007% | 1 | 20 | 0 | 96% | 25 | 1 (0) | 100% |  |
+| 2008-07 | indexed-good | 24 | anu6/macroman | 0.016% | 2 | 18 | 0 | 96% | 22 | 1 (0) | 94% |  |
 | 2008-08 | indexed-good | 24 | anu6/macroman | 0.008% | 2 | 16 | 0 | 95% | 22 | 1 (0) | 94% |  |
 | 2008-09 | indexed-good | 24 | anu6/macroman | 0.000% | 0 | 20 | 4 | 96% | 22 | 1 (0) | 100% |  |
 | 2008-10 | indexed-good | 24 | anu6/macroman | 0.011% | 3 | 18 | 0 | 95% | 21 | 1 (0) | 100% |  |
 | 2008-11 | indexed-good | 40 | anu6/macroman | 0.011% | 3 | 28 | 0 | 97% | 31 | 1 (0) | 100% |  |
 | 2008-12 | indexed-good | 24 | anu6/macroman | 0.010% | 3 | 17 | 0 | 96% | 20 | 1 (0) | 94% |  |
+| 2011-01 | indexed-degraded | 25 | anu6/cp1252 | 0.039% | 2 | 15 | 2 | 96% | 16 | 1 (0) | 87% | 1150 words with collapsed glyphs re-read heuristically (683 found in the word list) |
 | 2011-02 | indexed-degraded | 25 | anu6/cp1252 | 0.004% | 2 | 20 | 2 | 96% | 22 | 1 (0) | 85% | 970 words with collapsed glyphs re-read heuristically (552 found in the word list); 1 undecodable font(s), 90 chars dropped |
 | 2011-03 | indexed-good | 24 | anu6/macroman | 0.015% | 1 | 18 | 0 | 95% | 20 | 1 (0) | 94% |  |
 | 2011-04 | indexed-good | 24 | anu6/macroman | 0.003% | 1 | 17 | 2 | 96% | 20 | 1 (0) | 94% |  |
@@ -92,6 +100,7 @@ Leftover = undecoded glyph bytes per character of Telugu-font text (English text
 | 2011-07 | indexed-good | 25 | anu6/macroman | 0.017% | 0 | 18 | 4 | 96% | 22 | 1 (0) | 100% |  |
 | 2011-08 | indexed-good | 25 | anu6/macroman | 0.000% | 2 | 18 | 0 | 96% | 23 | 1 (0) | 94% |  |
 | 2011-09 | indexed-good | 25 | anu6/macroman | 0.031% | 4 | 14 | 4 | 97% | 16 | 1 (0) | 86% |  |
+| 2011-10 | indexed-good | 24 | anu6/macroman | 0.024% | 2 | 20 | 2 | 96% | 25 | 1 (0) | 95% |  |
 | 2011-11 | indexed-good | 32 | anu6/macroman | 0.016% | 3 | 24 | 5 | 97% | 25 | 1 (0) | 100% |  |
 | 2011-12 | indexed-good | 25 | anu6/macroman | 0.007% | 0 | 18 | 6 | 96% | 21 | 1 (0) | 100% |  |
 | 2012-01 | indexed-good | 25 | anu6/macroman | 0.007% | 2 | 22 | 8 | 96% | 26 | 1 (0) | 100% |  |

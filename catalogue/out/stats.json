@@ -1,0 +1,92 @@
+{
+  "version": 3,
+  "editions": 156,
+  "edition_range": [
+    "2002-01",
+    "2026-09"
+  ],
+  "articles_considered": 2953,
+  "articles_skipped": {
+    "00_front_matter": 155
+  },
+  "articles_in_series": 1453,
+  "articles_in_series_pct": 49.2,
+  "series_match_types": {
+    "auto": 123,
+    "exact": 1220,
+    "member": 10,
+    "pattern": 44,
+    "prefix": 56
+  },
+  "series": {
+    "configured_with_entries": 53,
+    "configured_without_entries": [],
+    "configured_waiting_for_instalments": [
+      "ramayanam"
+    ],
+    "auto_included": 18,
+    "hidden": [],
+    "public": 70
+  },
+  "recurring_titles": {
+    "auto-included": 18,
+    "blocked": 3,
+    "proposed": 78,
+    "scattered": 7,
+    "seasonal": 25
+  },
+  "articles_protected": 419,
+  "competition_entries_protected": 33,
+  "parent_pieces_protected": 3,
+  "pieces_naming_a_child_in_text": 27,
+  "byline_shapes_in_protected_text": {
+    "kept": 1475,
+    "neighbours_own": 4,
+    "without_child_marker_in_adult_pieces": 175
+  },
+  "running_text_names": "children_and_uncleared",
+  "authors": {
+    "public_allow_list": 1,
+    "public_serial": 17,
+    "review": 310,
+    "hidden": 0,
+    "held_although_otherwise_qualified": {
+      "near_protected_name": 3
+    }
+  },
+  "contributions": {
+    "articles_with_byline": 972,
+    "named_serial_authors": 281,
+    "individual_unnamed": 691,
+    "individual_in_protected_pieces": 79
+  },
+  "author_mentions": {
+    "raw": 1612,
+    "rejected_as_not_a_person": 65,
+    "rejected_by_reason": {
+      "anonymous": 4,
+      "phrase": 47,
+      "sentence": 3,
+      "title_or_series_name": 4,
+      "undecoded_glyphs": 7
+    },
+    "kept": 857,
+    "from_body_bylines_only": 366,
+    "baba_filler_quotes_ignored": 0,
+    "shared_page_bylines_moved": 22,
+    "shared_page_bylines_confirmed": 6,
+    "shared_page_bylines_unresolved": 14,
+    "articles_with_too_many_bylines": 2,
+    "bylines_not_credited_on_those": 22
+  },
+  "articles_without_author": 1981,
+  "articles_with_undecoded_titles": 2,
+  "title_redactions": {
+    "child_context": 2,
+    "child_marker": 24,
+    "protected": 31,
+    "undecoded_glyphs": 1
+  },
+  "public_json_bytes": 291925,
+  "public_json_budget_bytes": 512000
+}

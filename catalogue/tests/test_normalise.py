@@ -743,6 +743,21 @@ class EndToEndTests(unittest.TestCase):
     def named(self, cat=None):
         return {a["name"] for a in (cat or self.cat)["authors"]}
 
+    def test_every_entry_carries_the_export_article_id(self):
+        # "aid": the public article id of the site's D1 export (see
+        # export_article_ids and tests/test_article_ids.py).
+        con = sqlite3.connect(self.db)
+        aids = bc.export_article_ids(con)
+        con.close()
+        by_ref = {bc.article_ref(e, a): aid for (e, a), aid in aids.items()}
+        entries = [e for s in self.cat["series"] for e in s["entries"]]
+        entries += [e for a in self.cat["authors"] for e in a["entries"]]
+        entries += [e for c in self.cat.get("contributions", []) for e in c["entries"]]
+        self.assertTrue(entries)
+        for e in entries:
+            self.assertEqual(e["aid"], by_ref[e["ref"]], e["ref"])
+            self.assertRegex(e["aid"], r"^%s-a\d{2,3}$" % e["edition"])
+
     def test_build(self):
         series = {s["id"]: s for s in self.cat["series"]}
         # spacing variants merged into one configured series (+1 protected instalment)

@@ -78,7 +78,7 @@ local-file safety check when that file exists), so it also works on a fresh clon
      "count": 45, "editions": 45, "first": "2002-01", "last": "2005-12",
      "entries": [
        {"edition": "2002-05", "year": 2002, "month": 5,
-        "ref": "tnbtkrpmgb", "page": 17,
+        "ref": "tnbtkrpmgb", "aid": "2002-05-a16", "page": 17,
         "title": "…",                    // only when it differs from the series name
         "part": 5,                       // only when a part number was printed
         "authors": ["a-kqffnqpb"]}       // named serial authors (ids in "authors"), or:
@@ -116,6 +116,22 @@ local-file safety check when that file exists), so it also works on a fresh clon
   and no vowels). The raw ids are not published because the indexer builds them
   from the title, so they would leak withheld titles. Join with the search index
   by computing the same value (`article_ref()` in `build_catalogue.py`).
+* `aid` is the article's public id on the site (`<edition id>-aNN`): the id the
+  site's D1 export gives the article, for its article view
+  (`GET /api/article/<aid>`, `ssbmagazine/worker/README.md`, "Article view").
+  The rule lives in the site repo (`public_article_ids()` in
+  `worker/scripts/export_d1.py`); `export_article_ids()` here is a copy:
+  per edition, the articles are counted from `01` (at least two digits:
+  `a07`, `a100`) in the order of the index's `articles_body_fts` rowid (the
+  indexer's insert order; an article missing there comes last), then
+  `articles.rowid`. `tests/test_article_ids.py` checks the two agree on the
+  real index (it needs the site repo next to this one, or `SSBM_SITE_REPO`,
+  and the index, or `SSBM_ARCHIVE_DB`; skipped otherwise). The id is positional,
+  not derived from the title, so it leaks nothing; but re-indexing an edition
+  (the indexer deletes and re-inserts its articles) can renumber it, so build
+  the catalogue and the site's export from the same database. The site's
+  export skips editions that are not in its `issues.json`: an `aid` there
+  resolves only once the edition is on the site.
 * Entries are in date order (year, month, then page). Special editions sort
   after the monthly editions of their year.
 * `role` codes: `written` (రచన), `presented` (సమర్పణ), `collected` (సేకరణ),
@@ -128,7 +144,8 @@ local-file safety check when that file exists), so it also works on a fresh clon
 * Missing keys mean "not known"; the file has one entry per line so diffs stay small.
 * Version 2 replaced the `article` field of version 1 with `ref`. Version 3
   names serial authors only and added `contributions` and the per-entry
-  `authors` / `author` / `contribution` keys.
+  `authors` / `author` / `contribution` keys. `aid` was added to every entry
+  later in version 3 (a new key; nothing removed or renamed).
 
 ## Privacy
 
@@ -313,7 +330,8 @@ The site's export decides names in article text itself; when the editor
 decides, change both together.
 
 Auto-discovered series names are checked the same way before they are
-published (see below). Article ids never reach public output (`ref` above).
+published (see below). The index's article ids never reach public output
+(`ref` above; `aid` is the site's positional id, not the index's).
 
 ### Rules for the config files
 

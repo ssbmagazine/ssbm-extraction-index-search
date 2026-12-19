@@ -248,6 +248,7 @@ class Article:
     credits: list[str] = field(default_factory=list)  # author ids, named or not
     crowded: int = 0  # bylines dropped because there were too many (see collect_mentions)
     crowded_keys: list[str] = field(default_factory=list)  # their name keys (not weak)
+    aid: str | None = None  # public article id of the D1 export (export_article_ids)
     child_context: frozenset | None = None  # words close to a mention of a child (lazy)
 
     @property
@@ -499,6 +500,37 @@ def load_articles(con, editions: dict[str, Edition]) -> list[Article]:
         )
     arts.sort(key=lambda a: a.order)
     return arts
+
+
+def export_article_ids(con) -> dict[tuple[str, str], str]:
+    """(edition id, article id) -> the public article id the site's D1 export
+    gives the article ("<edition id>-aNN", /api/article/<id>).
+
+    A copy of the ONE rule in ssbmagazine/worker/scripts/export_d1.py
+    (public_article_ids): per edition, count the articles from 01 (at
+    least two digits: "a07", "a100") in the order of the articles_body_fts
+    rowid (the indexer's insert order; an article missing there comes
+    last), then articles.rowid. tests/test_article_ids.py checks the two
+    agree on the real index. The ids are positional: re-indexing an
+    edition can renumber its articles, so an aid holds for the index the
+    catalogue was built from (and the export made from the same index)."""
+    try:
+        order = {
+            (r[1], r[2]): r[0]
+            for r in con.execute("SELECT rowid, edition_id, article_id FROM articles_body_fts")
+        }
+    except sqlite3.Error:
+        order = {}
+    rows = sorted(
+        (tuple(r) for r in con.execute("SELECT rowid, edition_id, id FROM articles")),
+        key=lambda r: (r[1], order.get((r[1], r[2]), 10**12), r[0]),
+    )
+    out: dict[tuple[str, str], str] = {}
+    count: Counter = Counter()
+    for _, edition_id, article_id in rows:
+        count[edition_id] += 1
+        out[(edition_id, article_id)] = f"{edition_id}-a{count[edition_id]:02d}"
+    return out
 
 
 def load_catalog_entries(con) -> tuple[dict, dict]:
@@ -1370,6 +1402,9 @@ def build_once(args, use_local: bool) -> Build:
     con = open_db(args.db)
     editions = load_editions(con)
     arts_all = load_articles(con, editions)
+    aids = export_article_ids(con)
+    for a in arts_all:
+        a.aid = aids.get((a.edition.id, a.id))
     labels, cat_authors = load_catalog_entries(con)
     con.close()
     site = load_site_issues(args.site_issues)
@@ -1619,6 +1654,10 @@ def build_once(args, use_local: bool) -> Build:
         # Opaque reference: the index's article ids are built from the title,
         # so they would leak withheld titles. See README for how to compute it.
         d["ref"] = article_ref(a.edition.id, a.id)
+        # The article's public id on the site (GET /api/article/<aid>): see
+        # export_article_ids. Positional, not derived from the title.
+        if a.aid:
+            d["aid"] = a.aid
         if a.start_page is not None:
             d["page"] = a.start_page
         return d
@@ -1958,6 +1997,14 @@ def proposals_json(groups: list[Group], matcher: SeriesMatcher) -> str:
 
 def safety_reasons(au: Author) -> list[str]:
     """Child-safety checks that apply to everyone, the allow-list included."""
+    # An author credited only by series attribution (Baba) has a configured
+    # name and is never read from a byline, and is credited only on their own
+    # series, so a protected piece there cannot put a child's name under
+    # theirs. (2008-04's సాయిమాట tripped the age pattern on "రాముడు 14సం॥ అరణ్య
+    # వాసం", Rama's fourteen years in the forest.) The piece itself stays
+    # protected.
+    if (au.cfg or {}).get("entries") == "attributed_series_only":
+        return []
     reasons = []
     child = sorted({c for _, m in au.mentions for c in m.child_markers})
     if child:

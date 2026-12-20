@@ -217,9 +217,15 @@ def main():
         extracted = json.load(f)
     with open(edition, encoding="utf-8") as f:
         ed = json.load(f)
-    pdf = ed.get("pdf_path") or extracted.get("pdf_path")
-    if not pdf or not os.path.exists(pdf):
-        print("PDF not found")
+    # edition.json keeps a site-relative path (issues/YYYY/MM.pdf);
+    # raw_extract.json keeps the absolute path the extract was made from.
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [extracted.get("pdf_path"), ed.get("pdf_path")]
+    if ed.get("pdf_path"):
+        candidates.append(os.path.join(here, "..", "ssbmagazine", "public", ed["pdf_path"]))
+    pdf = next((p for p in candidates if p and os.path.exists(p)), None)
+    if not pdf:
+        print("PDF not found; tried: " + ", ".join(p for p in candidates if p))
         sys.exit(1)
     report = verify_and_write(pdf, extracted, args.edition_dir, max_pages=args.max_pages)
     print(json.dumps({"flags": report["flags"], "pages": len(report["pages"])}, ensure_ascii=False))

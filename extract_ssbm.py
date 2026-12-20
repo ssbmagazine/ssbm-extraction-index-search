@@ -593,8 +593,16 @@ def main() -> None:
 
     output_path = args.output
     if not output_path:
-        base_name, _ = os.path.splitext(args.pdf_path)
-        output_path = f"{base_name}_extracted.{args.format}"
+        # Never write next to the master PDF: default to the gitignored
+        # extracted_jsons/ or extracted_txts/ folder of this repo, named
+        # after the PDF's folder and file (issues/2016/03.pdf -> 2016-03).
+        pdf = os.path.abspath(args.pdf_path)
+        stem = os.path.splitext(os.path.basename(pdf))[0]
+        parent = os.path.basename(os.path.dirname(pdf))
+        name = f"{parent}-{stem}" if parent.isdigit() else stem
+        out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"extracted_{args.format}s")
+        os.makedirs(out_dir, exist_ok=True)
+        output_path = os.path.join(out_dir, f"{name}_extracted.{args.format}")
 
     print(f"Extracting {args.pdf_path}...")
     data = extract_pdf_to_structured_text(args.pdf_path, images_dir=args.images_dir)
